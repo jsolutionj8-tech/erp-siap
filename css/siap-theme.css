@@ -1,0 +1,307 @@
+/* =====================================================================
+   SIAP Theme — tampilan modern & responsif di atas Gentelella/Bootstrap 3
+   Dimuat SETELAH custom.min.css & global.css (lihat views/mainmenu.php).
+   ===================================================================== */
+
+:root {
+  --siap-primary: #1f6b45;
+  --siap-primary-dark: #154d31;
+  --siap-primary-light: #e7f3ec;
+  --siap-accent: #e0a100;
+  --siap-bg: #f3f5f4;
+  --siap-surface: #ffffff;
+  --siap-text: #1f2a24;
+  --siap-muted: #64736b;
+  --siap-border: #dfe6e2;
+  --siap-danger: #c0392b;
+  --siap-success: #23845a;
+  --siap-radius: 10px;
+  --siap-radius-sm: 7px;
+  --siap-shadow: 0 1px 2px rgba(16, 40, 28, .06), 0 2px 8px rgba(16, 40, 28, .05);
+  --siap-sidebar-w: 240px;
+  --siap-font: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* ---------- Dasar ---------- */
+body.siap-app,
+body.siap-app .container.body .right_col {
+  background: var(--siap-bg);
+  color: var(--siap-text);
+  font-family: var(--siap-font);
+  font-size: 14px;
+}
+body.siap-app { -webkit-text-size-adjust: 100%; }
+body.siap-app a { color: var(--siap-primary); }
+body.siap-app a:hover, body.siap-app a:focus { color: var(--siap-primary-dark); }
+body.siap-app h1, body.siap-app h2, body.siap-app h3, body.siap-app h4 { color: var(--siap-text); font-family: var(--siap-font); }
+
+/* ---------- Sidebar ---------- */
+body.siap-app .left_col { background: linear-gradient(180deg, #17492f 0%, #1f6b45 100%); }
+.nav-md .container.body .col-md-3.left_col { width: var(--siap-sidebar-w); }
+.nav-md .container.body .right_col, .nav-md .top_nav { margin-left: var(--siap-sidebar-w); }
+body.siap-app .left_col .scroll-view { width: 100%; }
+
+.siap-brand { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 12px; }
+.siap-brand-link { display: flex; align-items: center; gap: 10px; text-decoration: none !important; }
+.siap-brand-logo { width: 44px; height: 44px; object-fit: contain; flex-shrink: 0; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+.siap-brand-text { display: flex; flex-direction: column; line-height: 1.2; }
+.siap-brand-text strong { color: #fff; font-size: 17px; letter-spacing: .3px; white-space: nowrap; }
+.siap-brand-text strong em { font-style: normal; color: #d4a948; }
+.siap-brand-text small { color: rgba(255,255,255,.75); font-size: 11px; }
+.siap-sidebar-close { display: none; background: none; border: 0; color: #fff; font-size: 28px; line-height: 1; }
+
+.siap-profile { display: flex; align-items: center; gap: 10px; margin: 4px 12px 10px; padding: 10px; border-radius: var(--siap-radius); background: rgba(255,255,255,.08); }
+.siap-avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255,255,255,.5); }
+.siap-profile-info { display: flex; flex-direction: column; min-width: 0; }
+.siap-profile-name { color: #fff; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.siap-profile-npk { color: rgba(255,255,255,.7); font-size: 12px; }
+
+.siap-sidebar-module { margin: 6px 16px 4px; color: var(--siap-accent); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.siap-sidebar-module .fa { margin-right: 6px; }
+
+body.siap-app .main_menu_side { padding: 0 8px 24px; }
+body.siap-app .main_menu .menu_section { margin-bottom: 0; }
+body.siap-app .nav.side-menu > li > a { color: rgba(255,255,255,.92); padding: 11px 12px; border-radius: var(--siap-radius-sm); font-size: 14px; font-weight: 500; }
+body.siap-app .nav.side-menu > li > a:hover { background: rgba(255,255,255,.1); color: #fff !important; }
+body.siap-app .nav.side-menu > li.active, body.siap-app .nav.side-menu > li.current-page {
+  border-right: 0; background: rgba(0,0,0,.15); border-radius: var(--siap-radius-sm); box-shadow: none;
+}
+body.siap-app .nav.side-menu > li.active > a { background: transparent; color: #fff; text-shadow: none; }
+body.siap-app .nav.child_menu { background: transparent; }
+body.siap-app .nav.child_menu li { padding-left: 34px; }
+body.siap-app .nav.child_menu li:before, body.siap-app .nav.child_menu li:after { display: none; }
+body.siap-app .nav.child_menu > li > a { color: rgba(255,255,255,.8); padding: 7px 10px; font-size: 13px; border-radius: 6px; white-space: normal; line-height: 1.35; }
+body.siap-app .nav.child_menu > li > a:hover, body.siap-app .nav.child_menu > li.current-page > a { color: #fff; background: rgba(255,255,255,.1); }
+body.siap-app .nav.side-menu > li > a > .fa { width: 22px; }
+
+/* ---------- Top bar ---------- */
+body.siap-app .top_nav .nav_menu { background: var(--siap-surface); border-bottom: 1px solid var(--siap-border); margin-bottom: 0; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+.siap-topbar { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 12px 0 0; }
+body.siap-app .top_nav .nav.toggle { float: none; padding: 0; margin: 0; width: auto; }
+body.siap-app #menu_toggle { display: flex; align-items: center; justify-content: center; width: 52px; height: 56px; color: var(--siap-primary); font-size: 22px; padding: 0; cursor: pointer; }
+
+.siap-modules { flex: 1; display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.siap-modules::-webkit-scrollbar { height: 4px; }
+.siap-modules::-webkit-scrollbar-thumb { background: var(--siap-border); border-radius: 4px; }
+.siap-modules li { flex: 0 0 auto; }
+.siap-modules a { display: flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 999px; color: var(--siap-muted) !important; font-weight: 500; white-space: nowrap; text-decoration: none !important; transition: background .15s, color .15s; }
+.siap-modules a:hover { background: var(--siap-primary-light); color: var(--siap-primary) !important; }
+.siap-modules li.active a { background: var(--siap-primary); color: #fff !important; }
+
+.siap-user { flex: 0 0 auto; }
+.siap-user > a { display: flex; align-items: center; gap: 8px; padding: 6px 4px; color: var(--siap-text) !important; text-decoration: none !important; }
+.siap-avatar-sm { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 2px solid var(--siap-primary-light); }
+.siap-user-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.siap-user .dropdown-menu { border-radius: var(--siap-radius); border: 1px solid var(--siap-border); box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 6px; min-width: 230px; }
+.siap-user .dropdown-menu > li > a { padding: 9px 12px; border-radius: 6px; }
+.siap-user .dropdown-menu > li > a .fa { width: 20px; color: var(--siap-muted); }
+.siap-user .dropdown-header { color: var(--siap-text); font-weight: 600; font-size: 13px; padding: 8px 12px; }
+
+/* ---------- Area konten ---------- */
+body.siap-app .right_col { padding: 20px 24px 32px !important; }
+.siap-page-header { margin: 0 0 16px; }
+.siap-breadcrumb { font-size: 12px; color: var(--siap-muted); margin-bottom: 4px; }
+.siap-breadcrumb span { margin: 0 4px; opacity: .6; }
+.siap-breadcrumb a { color: var(--siap-muted) !important; }
+.siap-page-title { font-size: 22px; font-weight: 700; margin: 0; }
+
+/* Panel / kartu */
+body.siap-app .panel, body.siap-app .x_panel {
+  border: 1px solid var(--siap-border); border-radius: var(--siap-radius); box-shadow: var(--siap-shadow); background: var(--siap-surface); margin-bottom: 18px;
+}
+body.siap-app .panel-default > .panel-heading, body.siap-app .panel > .panel-heading {
+  background: var(--siap-surface); border-bottom: 1px solid var(--siap-border); border-radius: var(--siap-radius) var(--siap-radius) 0 0; color: var(--siap-text); font-weight: 600; padding: 12px 16px;
+}
+body.siap-app .panel-primary > .panel-heading { background: var(--siap-primary); border-color: var(--siap-primary); color: #fff; }
+body.siap-app .panel-body { padding: 16px; }
+body.siap-app .page-header, body.siap-app .page-headers { border-bottom: 1px solid var(--siap-border); font-size: 22px; font-weight: 700; margin: 4px 0 16px; padding-bottom: 10px; }
+
+/* Form */
+body.siap-app .form-control {
+  height: 36px; border-radius: var(--siap-radius-sm); border-color: #cfd8d3; box-shadow: none; font-size: 14px; color: var(--siap-text);
+}
+body.siap-app textarea.form-control { height: auto; }
+body.siap-app select.form-control[multiple] { height: auto; }
+body.siap-app .form-control:focus { border-color: var(--siap-primary); box-shadow: 0 0 0 3px rgba(31,107,69,.15); }
+body.siap-app .form-control[readonly], body.siap-app .form-control[disabled] { background: #f2f5f3; }
+body.siap-app label { font-weight: 600; color: #34433b; font-size: 13px; }
+body.siap-app .radio-inline, body.siap-app .checkbox-inline { font-weight: 500; }
+body.siap-app .input-group .form-control:first-child { border-radius: var(--siap-radius-sm) 0 0 var(--siap-radius-sm); }
+body.siap-app .input-group-btn:last-child > .btn { border-radius: 0 var(--siap-radius-sm) var(--siap-radius-sm) 0; height: 36px; }
+body.siap-app .input-group-addon { border-color: #cfd8d3; background: #f2f5f3; }
+
+/* Tombol */
+body.siap-app .btn { border-radius: var(--siap-radius-sm); font-weight: 500; transition: background .15s, box-shadow .15s; }
+body.siap-app .btn-primary { background: var(--siap-primary); border-color: var(--siap-primary); }
+body.siap-app .btn-primary:hover, body.siap-app .btn-primary:focus, body.siap-app .btn-primary:active { background: var(--siap-primary-dark); border-color: var(--siap-primary-dark); }
+body.siap-app .btn-success { background: var(--siap-success); border-color: var(--siap-success); }
+body.siap-app .btn-default { background: #fff; border-color: #cfd8d3; color: var(--siap-text); }
+body.siap-app .btn-default:hover { background: var(--siap-primary-light); border-color: var(--siap-primary); color: var(--siap-primary); }
+body.siap-app .btn:focus-visible { outline: 3px solid rgba(31,107,69,.35); outline-offset: 1px; }
+
+/* Tabel */
+body.siap-app .table { background: var(--siap-surface); margin-bottom: 0; }
+body.siap-app .table > thead > tr > th {
+  background: #eef4f0; color: #2c3b33; font-weight: 600; font-size: 13px; border-bottom: 1px solid var(--siap-border); white-space: nowrap; vertical-align: middle;
+}
+body.siap-app .table > tbody > tr > td { vertical-align: middle; border-top-color: #edf1ef; font-size: 13px; }
+body.siap-app .table-hover > tbody > tr:hover { background: #f5faf7; }
+body.siap-app .table-striped > tbody > tr:nth-of-type(odd) { background: #fafcfb; }
+.siap-table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: var(--siap-radius-sm); }
+.siap-table-scroll > .table { margin-bottom: 0; }
+
+/* Modal */
+body.siap-app .modal-content { border-radius: var(--siap-radius); border: 0; box-shadow: 0 16px 48px rgba(0,0,0,.2); }
+body.siap-app .modal-header { border-bottom: 1px solid var(--siap-border); }
+body.siap-app .modal-title { font-weight: 700; }
+.siap-export-choices { display: flex; gap: 12px; justify-content: center; padding: 24px 16px; }
+.siap-export-choices .btn { min-width: 130px; padding: 12px 16px; font-size: 15px; }
+
+/* Alert & label */
+body.siap-app .alert { border-radius: var(--siap-radius-sm); }
+body.siap-app .pembungkus { border-color: var(--siap-border); border-radius: var(--siap-radius); background: #fff; }
+
+/* Footer */
+.siap-footer {
+  display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  margin-left: var(--siap-sidebar-w); padding: 14px 24px; background: transparent; color: var(--siap-muted); font-size: 12px; border-top: 1px solid var(--siap-border);
+}
+.nav-sm .siap-footer { margin-left: 70px; }
+
+/* Loading bar NProgress */
+#nprogress .bar { background: var(--siap-accent) !important; height: 3px !important; }
+#nprogress .peg { box-shadow: 0 0 10px var(--siap-accent), 0 0 5px var(--siap-accent) !important; }
+
+/* ---------- Beranda ---------- */
+.siap-hero {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  background: linear-gradient(120deg, #154d31, #1f6b45 60%, #2f8a5b); color: #fff; border-radius: 14px; padding: 24px 26px; margin-bottom: 20px; box-shadow: var(--siap-shadow);
+}
+.siap-hero h1 { color: #fff; font-size: 24px; margin: 0 0 6px; font-weight: 700; }
+.siap-hero p { margin: 0; color: rgba(255,255,255,.85); }
+.siap-hero-date { background: rgba(255,255,255,.15); border-radius: 10px; padding: 10px 14px; font-size: 13px; text-align: right; }
+.siap-hero-date strong { display: block; font-size: 18px; }
+.siap-section-title { font-size: 15px; font-weight: 700; color: var(--siap-muted); text-transform: uppercase; letter-spacing: .06em; margin: 8px 0 12px; }
+.siap-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin-bottom: 24px; }
+.siap-tile {
+  display: flex; gap: 14px; align-items: flex-start; background: var(--siap-surface); border: 1px solid var(--siap-border); border-radius: var(--siap-radius);
+  padding: 16px; text-decoration: none !important; color: var(--siap-text) !important; box-shadow: var(--siap-shadow); transition: transform .15s, box-shadow .15s, border-color .15s;
+}
+.siap-tile:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(16,40,28,.12); border-color: var(--siap-primary); }
+.siap-tile-icon { flex: 0 0 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--siap-primary-light); color: var(--siap-primary); font-size: 20px; }
+.siap-tile strong { display: block; font-size: 15px; margin-bottom: 2px; }
+.siap-tile small { color: var(--siap-muted); font-size: 12px; line-height: 1.4; display: block; }
+.siap-empty { background: var(--siap-surface); border: 1px dashed var(--siap-border); border-radius: var(--siap-radius); padding: 24px; text-align: center; color: var(--siap-muted); }
+
+/* ---------- Halaman mandiri (login, akses ditolak) ---------- */
+body.siap-standalone {
+  margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: radial-gradient(1200px 600px at 10% -10%, #2f8a5b 0%, transparent 60%), linear-gradient(160deg, #123d27, #1f6b45);
+  font-family: var(--siap-font); color: var(--siap-text); box-sizing: border-box;
+}
+body.siap-standalone *, body.siap-standalone *::before, body.siap-standalone *::after { box-sizing: border-box; }
+.siap-message-card, .siap-login-card {
+  width: 100%; max-width: 420px; background: #fff; border-radius: 16px; padding: 32px 28px; box-shadow: 0 24px 60px rgba(0,0,0,.25); text-align: center;
+}
+.siap-message-icon { font-size: 44px; margin-bottom: 8px; }
+.siap-message-card h1 { font-size: 22px; margin: 0 0 8px; }
+.siap-message-card p { color: var(--siap-muted); margin: 0 0 20px; line-height: 1.5; }
+.siap-message-card small { display: block; color: var(--siap-muted); margin-top: 18px; font-size: 12px; }
+.siap-message-actions { display: flex; flex-direction: column; gap: 8px; }
+.siap-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 16px; border-radius: 10px;
+  border: 1px solid var(--siap-border); background: #fff; color: var(--siap-text); font: 600 15px var(--siap-font); text-decoration: none; cursor: pointer;
+}
+.siap-btn-primary { background: var(--siap-primary); border-color: var(--siap-primary); color: #fff; }
+.siap-btn-primary:hover { background: var(--siap-primary-dark); }
+.siap-btn[disabled] { opacity: .7; cursor: wait; }
+
+.siap-login-card { text-align: left; }
+.siap-login-head { text-align: center; margin-bottom: 22px; }
+.siap-login-head img.siap-login-banner { display: block; width: 100%; max-width: 340px; height: auto; margin: 0 auto 6px; }
+.siap-login-head h1 { font-size: 26px; margin: 12px 0 2px; letter-spacing: .5px; color: var(--siap-primary-dark); }
+.siap-login-head p { margin: 0; color: var(--siap-muted); font-size: 13px; }
+.siap-field { margin-bottom: 14px; }
+.siap-field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #34433b; }
+.siap-input-wrap { position: relative; }
+.siap-field input {
+  width: 100%; height: 46px; border: 1px solid #cfd8d3; border-radius: 10px; padding: 0 44px 0 14px; font: 15px var(--siap-font); color: var(--siap-text); background: #fff;
+}
+.siap-field input:focus { outline: none; border-color: var(--siap-primary); box-shadow: 0 0 0 3px rgba(31,107,69,.15); }
+.siap-toggle-pass { position: absolute; right: 6px; top: 6px; width: 34px; height: 34px; border: 0; background: none; color: var(--siap-muted); cursor: pointer; font-size: 16px; }
+.siap-login-card .siap-btn-primary { width: 100%; margin-top: 6px; }
+.siap-alert { border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px; }
+.siap-alert-error { background: #fdecea; color: #8a1f14; border: 1px solid #f5c2bc; }
+.siap-alert-ok { background: #e7f6ee; color: #155d3b; border: 1px solid #bfe5cf; }
+.siap-login-foot { text-align: center; color: var(--siap-muted); font-size: 12px; margin-top: 18px; line-height: 1.5; }
+
+/* =====================================================================
+   RESPONSIF
+   ===================================================================== */
+@media (max-width: 991px) {
+  /* Sidebar menjadi menu geser (off-canvas) */
+  .nav-md .container.body .right_col, .nav-md .top_nav, .nav-sm .container.body .right_col, .nav-sm .top_nav, .siap-footer, .nav-sm .siap-footer { margin-left: 0 !important; width: 100%; }
+  body.siap-app .container.body .col-md-3.left_col {
+    display: block !important; position: fixed !important; top: 0; bottom: 0; left: 0; width: 280px !important; max-width: 85vw;
+    transform: translateX(-105%); transition: transform .25s ease; z-index: 1060; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  }
+  body.siap-sidebar-open .container.body .col-md-3.left_col { transform: translateX(0); box-shadow: 8px 0 30px rgba(0,0,0,.3); }
+  body.siap-sidebar-open { overflow: hidden; }
+  .siap-overlay { display: none; position: fixed; inset: 0; background: rgba(10, 25, 17, .45); z-index: 1055; }
+  body.siap-sidebar-open .siap-overlay { display: block; }
+  .siap-sidebar-close { display: block; }
+  /* Gentelella menyembunyikan teks menu di nav-sm; di mobile selalu tampilkan penuh */
+  .nav-sm .container.body .col-md-3.left_col .nav.side-menu li a { text-align: left !important; }
+  .nav-sm .nav.side-menu li a i { font-size: inherit !important; width: 22px !important; margin: 0 !important; display: inline-block !important; }
+  .nav-sm .nav.child_menu { position: static !important; display: none; width: auto !important; background: transparent !important; }
+  .nav-sm .nav.side-menu > li.active > .nav.child_menu { display: block; }
+  .nav-sm .siap-brand-text, .nav-sm .siap-profile-info, .nav-sm .siap-sidebar-module { display: flex !important; }
+}
+
+@media (max-width: 767px) {
+  body.siap-app .right_col { padding: 14px 12px 24px !important; }
+  .siap-topbar { min-height: 52px; gap: 4px; padding-right: 8px; }
+  body.siap-app #menu_toggle { width: 46px; height: 52px; }
+  .siap-modules a { padding: 7px 10px; font-size: 13px; }
+  .siap-page-title { font-size: 19px; }
+  .siap-hero { padding: 18px; }
+  .siap-hero h1 { font-size: 20px; }
+  .siap-hero-date { text-align: left; }
+  .siap-tiles { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .siap-tile { flex-direction: column; gap: 8px; padding: 14px; }
+  .siap-footer { padding: 12px; justify-content: center; }
+
+  /* Form: kolom bertumpuk, kontrol lebih besar untuk jari */
+  body.siap-app .right_col [class*="col-xs-"]:not(.col-xs-12) { width: 100%; float: none; }
+  body.siap-app .right_col .form-inline .form-group { display: block; margin-bottom: 10px; }
+  body.siap-app .right_col .form-inline .form-control { width: 100% !important; }
+  body.siap-app .form-control { height: 42px; font-size: 16px; } /* 16px: cegah zoom otomatis di iOS */
+  body.siap-app .input-group-btn:last-child > .btn { height: 42px; }
+  body.siap-app .btn { min-height: 40px; }
+  body.siap-app .btn-sm, body.siap-app .btn-xs { min-height: 34px; }
+  body.siap-app .right_col input, body.siap-app .right_col select, body.siap-app .right_col textarea { max-width: 100% !important; }
+  body.siap-app .right_col img { max-width: 100%; height: auto; }
+  body.siap-app .right_col [style*="width:"] { max-width: 100%; }
+  body.siap-app .panel-body { padding: 12px; }
+  body.siap-app .table > thead > tr > th, body.siap-app .table > tbody > tr > td { padding: 8px 6px; }
+
+  /* Modal penuh layar di HP */
+  body.siap-app .modal-dialog { width: auto !important; margin: 0 !important; min-height: 100%; }
+  body.siap-app .modal-content { border-radius: 0; min-height: 100vh; }
+  body.siap-app .modal-body { max-height: none !important; }
+  .siap-export-choices { flex-direction: column; }
+}
+
+@media (max-width: 380px) {
+  .siap-tiles { grid-template-columns: 1fr; }
+  .siap-tile { flex-direction: row; }
+}
+
+@media print {
+  .left_col, .top_nav, .siap-footer, .siap-page-header, .siap-overlay { display: none !important; }
+  .right_col { margin: 0 !important; padding: 0 !important; }
+}
+
+/* ---------- Perbaikan spesifisitas & detail ---------- */
+body.siap-app .siap-hero h1 { color: #fff; }
+.siap-tile-icon { flex: none; width: 44px; }

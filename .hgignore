@@ -1,0 +1,10 @@
+syntax: glob
+application/views/menu/menuPabrik.php.orig
+application/config/database.php
+application/config/database.php.orig
+idcard/back/1201823110_08d13de752602d8c287e70be3e615364.jpg
+idcard/back/1210001110_2f0b95fbba8805c270f0f5f68e3fa8a8.jpg
+idcard/front/1201823110_d4bd9d3652eb5fe6986ed2ba4f5ba745.jpg
+idcard/front/1210001110_6defaf1a5daef1868e044852f991b34c.jpg
+idcard/front/130200101_b342d40de88611f0447b5a99094568e6.jpg
+idcard/front/130900101_a36307aaf01830bd466db469373aa817.jpg

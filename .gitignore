@@ -1,0 +1,28 @@
+# Data & file upload (bukan source code)
+/Foto/
+/idcard/
+/uploads/
+/file/
+/doc_ba/
+/barcode/
+/csv/
+/restore/
+/weight/
+/sql/
+/user_guide/
+*.backup
+*.7z
+*.zip
+*.sql
+
+# Runtime CodeIgniter
+/application/cache/*
+!/application/cache/index.html
+/application/logs/*
+!/application/logs/index.html
+
+# Repo Mercurial lama
+/.hg/
+
+# Skrip migrasi skema tetap disimpan di git
+!/database/migrations/*.sql
