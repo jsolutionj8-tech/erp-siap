@@ -28,6 +28,7 @@ Class Setup extends CI_Controller {
 			$employee = $result;
 		}
 		$var['option']="3";
+		$var['admin_full'] = 'true'; // penetapan hak PT: admin perlu daftar lengkap
 		$data = array(
 				'view' =>'setup/viewRegistration.php',
 				'employee' =>$employee,
@@ -92,6 +93,7 @@ Class Setup extends CI_Controller {
 			$employee = $result;
 		}	
 		$var['option']="3";
+		$var['admin_full'] = 'true'; // penetapan hak PT: admin perlu daftar lengkap
 		if($user != false){
 			foreach($user as $bom){
 				$emp_id = $bom->npk;
@@ -143,6 +145,7 @@ Class Setup extends CI_Controller {
 			$employee = $result;
 		}	
 		$var['option']="3";
+		$var['admin_full'] = 'true'; // penetapan hak PT: admin perlu daftar lengkap
 		if($user != false){
 			foreach($user as $bom){
 				$emp_id = $bom->npk;
@@ -962,6 +965,7 @@ Class Setup extends CI_Controller {
 			$data['hak_akses_modul'] = $this->master->get_pengajuan_akses_modul($data);
 			$data['hak_akses_pt'] = $this->master->get_pengajuan_akses_pt($data);
 			$var['option']="3";
+			$var['admin_full'] = 'true'; // penetapan hak PT: admin perlu daftar lengkap
 			$data['site'] = $this->accounting_model->fetch_site_data($var);			
 			$data['detail'] = $this->accounting_model->get_pp_detail($datax);
 			if ($data['detail']){
@@ -1077,6 +1081,7 @@ Class Setup extends CI_Controller {
 			$data['hak_akses_modul'] = $this->master->get_pengajuan_akses_modul($data);
 			$data['hak_akses_pt'] = $this->master->get_pengajuan_akses_pt($data);
 			$var['option']="3";
+			$var['admin_full'] = 'true'; // penetapan hak PT: admin perlu daftar lengkap
 			$data['site'] = $this->accounting_model->fetch_site_data($var);			
 			$data['detail'] = $this->accounting_model->get_pp_detail($datax);
 			if ($data['detail']){

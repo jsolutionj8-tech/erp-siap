@@ -46,7 +46,7 @@ if ($is_pay_bulanan == 't' && $is_pay_aktivitas == 'f') {
     }
 </style>
 <script type="text/javascript" src="<?php echo base_url(); ?>js/popup_payroll.js"></script>
-<script type="text/javascript" src="<?php echo base_url(); ?>js/main/webcam.min.js"></script>
+<script type="text/javascript" src="<?php echo base_url(); ?>js/main/webcam.min.js?v=2"></script>
 <script>
     $(document).keyup(function(e) {
         if (e.keyCode == 27) { // escape key maps to keycode `27`
@@ -919,6 +919,20 @@ if ($is_pay_bulanan == 't' && $is_pay_aktivitas == 'f') {
                                 <div class="separator">&nbsp;</div>
                                 <div class="row">
                                     <div class="col-md-3 col-lg-3 col-xs-3">
+                                        <b>Status Biodata</b>
+                                    </div>
+                                    <div class="col-md-8 col-lg-8 col-xs-8">
+                                        <label class="radio-inline">
+                                            <input type="radio" class="radio" name="status_biodata" id="status_biodataKARYAWAN" value="KARYAWAN" checked> Karyawan
+                                        </label>
+                                        <label class="radio-inline">
+                                            <input type="radio" class="radio" name="status_biodata" id="status_biodataPETANI" value="PETANI"> Petani
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="separator">&nbsp;</div>
+                                <div class="row">
+                                    <div class="col-md-3 col-lg-3 col-xs-3">
                                         <b>Status Karyawan</b>
                                     </div>
                                     <div class="col-md-8 col-lg-8 col-xs-8">
@@ -996,20 +1010,27 @@ if ($is_pay_bulanan == 't' && $is_pay_aktivitas == 'f') {
                                     <!-- <input type="button" id="ambil_photo" value="Capture" onClick="take_snapshot()" class="submit"> -->
                                     <input type="button" id="ambil_photo" value="Browse" onClick="document.getElementById('imgInp').click();" class="submit">
                                     <script language="JavaScript">
-                                        Webcam.set({
-                                            width: 200,
-                                            height: 277,
-                                            dest_width: 300,
-                                            dest_height: 280,
-                                            force_flash: false,
-                                            image_format: 'jpeg',
-                                            jpeg_quality: 100
-
-                                        });
-                                        Webcam.attach('#my_camera');
+                                        // Kamera hanya dinyalakan saat dibutuhkan (tombol Capture saat ini dinonaktifkan),
+                                        // bukan setiap halaman dibuka.
+                                        var siapWebcamOn = false;
+                                        function start_webcam() {
+                                            if (siapWebcamOn || typeof Webcam === 'undefined') return;
+                                            Webcam.set({
+                                                width: 200,
+                                                height: 277,
+                                                dest_width: 300,
+                                                dest_height: 280,
+                                                force_flash: false,
+                                                image_format: 'jpeg',
+                                                jpeg_quality: 100
+                                            });
+                                            Webcam.attach('#my_camera');
+                                            siapWebcamOn = true;
+                                        }
 
                                         function take_snapshot() {
-                                            take snapshot and get image data
+                                            if (!siapWebcamOn) { start_webcam(); return; }
+                                            // take snapshot and get image data
                                             Webcam.snap(function(data_uri) {
                                                 // display results in page
                                                 var img = new Image();

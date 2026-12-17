@@ -1,3 +1,58 @@
+<style>
+    .upah{max-width:1200px;margin:16px auto 32px;color:#1f2a24}
+    .upah h1{font-size:24px;font-weight:600;margin:0 0 4px}
+    .upah .anak-judul{color:#5b6a62;margin:0 0 16px}
+    .upah .kotak{background:#fff;border:1px solid #dfe6e2;border-radius:10px;padding:18px 20px 20px;margin-bottom:16px}
+    .upah h2{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;margin:0 0 14px}
+    .upah h2 .fa{color:#1f6b45}
+    .upah h2 .btn .fa{color:inherit}
+    .upah h2 .btn{margin-left:auto}
+    .upah h3{font-size:14px;font-weight:600;margin:0 0 10px}
+    .upah h2 small,.upah h3 small{font-size:12px;font-weight:400;color:#5b6a62}
+    .upah .daftar-cetak + h3{margin-top:20px}
+    .upah .petak{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}
+    .upah .dua{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 32px}
+    .upah .dua .isian.lebar{grid-column:1/-1}
+    .upah .isian > label{display:block;font-weight:600;font-size:13px;margin:0 0 5px}
+    .upah .isian > label em{font-style:normal;font-weight:400;font-size:12px;color:#8a5a00}
+    .upah .input-group{width:100%}
+    .upah .form-control,.upah .input-group{margin:0 !important}
+    .upah .form-control{width:100%}
+    .upah .form-control[readonly]{background:#fff}
+    .upah .form-control[tabindex="-1"]{background:#f3f5f4}
+    .upah #input-site-id,.upah #input-bahk-id{cursor:pointer}
+    .upah .pasangan{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;align-items:center}
+    .upah .pasangan.sama{grid-template-columns:1fr auto 1fr}
+    .upah .cepat{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px}
+    .upah .cepat button{background:none;border:0;padding:2px 0;color:#1f6b45;font-size:12px}
+    .upah .cepat button:hover{text-decoration:underline}
+    .upah .opsi{display:flex;flex-wrap:wrap;gap:6px}
+    .upah .opsi label{margin:0;font-weight:400;cursor:pointer;position:relative}
+    .upah .opsi input{position:absolute;opacity:0;margin:0}
+    .upah .opsi span{display:block;padding:7px 13px;border:1px solid #cfd9d3;border-radius:8px;background:#fff;font-size:13px}
+    .upah .opsi span:hover{border-color:#1f6b45}
+    .upah .opsi input:checked + span{background:#1f6b45;border-color:#1f6b45;color:#fff}
+    .upah .opsi input:focus-visible + span,.upah button:focus-visible{outline:2px solid #e0a100;outline-offset:2px}
+    .upah .bahk{max-width:520px;margin-bottom:14px}
+    .upah .daftar-cetak{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+    .upah .kartu-cetak{display:flex;align-items:center;gap:12px;text-align:left;padding:11px 14px;border:1px solid #dfe6e2;border-radius:8px;background:#fff;color:#1f2a24}
+    .upah .kartu-cetak:hover{border-color:#1f6b45;background:#f4f9f6}
+    .upah .kartu-cetak .fa{font-size:18px;width:20px;text-align:center;color:#1f6b45}
+    .upah .kartu-cetak b,.upah .kartu-cetak small{display:block}
+    .upah .kartu-cetak b{font-size:13px;font-weight:600}
+    .upah .kartu-cetak small{font-size:12px;color:#5b6a62}
+    .upah .kartu-cetak.pokok{background:#1f6b45;border-color:#1f6b45}
+    .upah .kartu-cetak.pokok:hover{background:#154d31}
+    .upah .kartu-cetak.pokok *{color:#fff}
+    .upah #peringatan{background:#fdf0ef;border:1px solid #e9bdb8;color:#8f2a20;border-radius:8px;padding:11px 14px;margin-bottom:16px}
+    .upah .salah .form-control{border-color:#b3382c}
+    @media (max-width:900px){.upah .dua{grid-template-columns:minmax(0,1fr)}}
+    @media (max-width:640px){
+        .upah .petak,.upah .daftar-cetak{grid-template-columns:minmax(0,1fr)}
+        .upah .kotak{padding:14px}
+        .upah h2{flex-wrap:wrap}
+    }
+</style>
     <script>
 var modalTipe = 0;
 $(document).ready(function() {
@@ -312,9 +367,10 @@ $(document).ready(function() {
             var act_name = "-";
         };
         $.ajax({ // ajax call starts
-            url: '<?php echo site_url("payroll/getBlockAct"); ?>/'+site_id+'/'+act_id+'/'+act_name, // JQuery loads serverside.php
+            url: '<?php echo site_url("payroll/getBlockAct"); ?>/'+site_id+'/'+act_id,
+            type: 'POST',
             dataType: 'json', // Choosing a JSON datatype
-            data: null,
+            data: {nama: act_name},
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
@@ -454,35 +510,66 @@ $(document).ready(function() {
         }); 
     });
 
-    $('#btn-submit2').click(function(){;
-        $("#aksi").val($(this).val());
+    // periksa isian wajib dulu supaya tidak membuka tab kosong; handler ini jalan sebelum popup format (js/report_modal.js)
+    var tanggal = function(s) {
+        var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s);
+        var d = m ? new Date(+m[3], m[2] - 1, +m[1]) : null;
+        return d && d.getDate() == +m[1] && d.getMonth() == m[2] - 1 ? d : null;
+    };
+    var tulisTanggal = function(d) {
+        return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
+    };
+    $('.kartu-cetak').click(function(e) {
+        var pesan = '', $isian;
+        var d1 = tanggal($('#input-date1').val()), d2 = tanggal($('#input-date2').val());
+        $('.upah .salah').removeClass('salah');
+        if ($('#input-site-id').val() == '') {
+            pesan = 'Pilih PT / Site terlebih dahulu.'; $isian = $('#input-site-id');
+        } else if (!d1 || !d2) {
+            pesan = 'Isi periode dengan benar (hh/bb/tttt).'; $isian = d1 ? $('#input-date2') : $('#input-date1');
+        } else if (d1 > d2) {
+            pesan = 'Periode akhir tidak boleh sebelum periode awal.'; $isian = $('#input-date2');
+        } else if ($(this).closest('[data-bahk]').length && $('#input-bahk-id').val() == '') {
+            pesan = 'Pilih nomor BAHK terlebih dahulu.'; $isian = $('#input-bahk-id');
+        }
+        $('#peringatan').prop('hidden', pesan == '').find('span').text(pesan);
+        if (pesan != '') {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            $isian.closest('.isian').addClass('salah');
+            $('#peringatan')[0].scrollIntoView({block: 'center'});
+            return;
+        }
+        // tombol tanpa pilihan PDF/Excel; nilai export sisa klik sebelumnya dikembalikan ke pdf
+        if ($(this).hasClass('btn-aksi')) {
+            $("#aksi").val($(this).val());
+            $("#export").val('pdf');
+        }
+    });
+    $('.kartu-cetak:has(.utama)').addClass('pokok');
+
+    $('[data-periode]').click(function() {
+        var d = tanggal($('#input-date2').val()) || new Date();
+        var y = d.getFullYear(), b = d.getMonth(), gaji = $(this).data('periode') == 'gaji';
+        $('#input-date1').val(tulisTanggal(gaji ? new Date(y, b - 1, 26) : new Date(y, b, 1)));
+        $('#input-date2').val(tulisTanggal(gaji ? new Date(y, b, 25) : new Date(y, b + 1, 0)));
+    });
+    $('[data-geser]').click(function() {
+        var n = +$(this).data('geser');
+        $('#input-date1,#input-date2').each(function() {
+            var d = tanggal($(this).val());
+            if (!d) return;
+            var akhir = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() == d.getDate(); // akhir bulan tetap akhir bulan
+            var maks = new Date(d.getFullYear(), d.getMonth() + n + 1, 0).getDate();
+            $(this).val(tulisTanggal(new Date(d.getFullYear(), d.getMonth() + n, akhir ? maks : Math.min(d.getDate(), maks))));
+        });
+    });
+    $('#input-site-id').click(function() { $('#btn-site').trigger('click'); });
+    $('#bersihkan').click(function() {
+        $('#input-mandor-id,#input-mandor-name,#input-npk-id,#input-nama-id,#input-kdAct-id,#input-nameAct-id,#input-block-id,#input-user-id').val('');
+        $('#optionsRadioDept8,#optionsRadioKelamin3').prop('checked', true);
     });
 
-    $('#btn-submit3').click(function(){;
-        $("#aksi").val($(this).val());
-    });
-
-    $('#btn-submit12').click(function(){;
-        $("#aksi").val($(this).val());
-    });
-
-    $('#btn-submit6').click(function(){;
-        $("#aksi").val($(this).val());
-    });
-
-    $('#btn-submit7').click(function(){;
-        $("#aksi").val($(this).val());
-    });
-    $('#btn-submit5').click(function(){;
-        $("#aksi").val($(this).val());
-    });
-    $('#btn-submit20').click(function(){;
-        $("#aksi").val($(this).val());
-    });
-    $('#btn-submit21').click(function(){;
-        $("#aksi").val($(this).val());
-    });
-    
     $(document).on('click', '#global-sel-id tr' ,function() {
         var row = $(this).find('td').map(function() {
            return $(this).text();
@@ -492,6 +579,7 @@ $(document).ready(function() {
             if (typeof row[2] !== "undefined") {
                 $('#input-site-id').val($.trim(row[0]));
                 $('#input-site-name').val($.trim(row[1]));
+                $('#input-bahk-id').val('');
 
                 $('#input-mandor-id').val('');
                 $('#input-mandor-name').val('');
@@ -561,473 +649,179 @@ $(document).ready(function() {
         }
     });
 
-    // $("a[id^='cetak-action']").click(function() {
-    //     var url =$('#urlCetak').val();  
-    //     var site_id = $('#input-site-id').val();
-    //     var noBAHK = $('#input-bahk-id').val();
-    //     var periodeAwal = $('#periodeAwal').val();
-    //     var periodeAkhir = $('#periodeAkhir').val();
-    //     var type = $(this).attr('name');
-
-    //     periodeAwal = periodeAwal.replace(new RegExp("/", 'g'),"-");
-    //     periodeAkhir = periodeAkhir.replace(new RegExp("/", 'g'),"-");    
-    //     noBAHK = noBAHK.replace(new RegExp("/", 'g'),"_");
-
-    //     var url = url+'/'+noBAHK+'/'+periodeAwal+'/'+periodeAkhir+'/'+'2'+'/'+type+'/1';
-    //     window.open(url);
-    // });
-    
 });
 
 
 </script>
-<h1 class="page-header" style="margin-top:20px;">Laporan Daftar Upah</h1>
-<div class="panel panel-default" style="margin-top:40px;">
-    <input type="hidden" id="urlCetak" value="<?php echo site_url('payroll/cetakProsesGaji');?>">  
-    <div class="panel-heading">
-        <div class="form-inline">
-            <center>
-                <label style="font-size:24px;" class="header-label">Laporan Daftar Upah</label>
-            </center>
+<?php
+// isian dengan tombol pilih (popup #global-modal)
+$pilih = function ($label, $id, $name, $tombol, $petunjuk = '', $baca = false) { ?>
+    <div class="isian">
+        <label for="<?php echo $id; ?>"><?php echo $label; ?></label>
+        <div class="input-group">
+            <input class="form-control" id="<?php echo $id; ?>" name="<?php echo $name; ?>" value="" placeholder="<?php echo $petunjuk; ?>" autocomplete="off"<?php echo $baca ? ' readonly' : ''; ?>>
+            <span class="input-group-btn">
+                <button id="<?php echo $tombol; ?>" class="btn btn-default" type="button" aria-label="Pilih <?php echo strip_tags($label); ?>"><i class="fa fa-search"></i></button>
+            </span>
         </div>
     </div>
-    <div class="panel-body">
-        <form action="<?php echo site_url('payroll/cetak_report_upah'); ?>" method="POST" attr="header" target="_blank" class='report_form'>
-            <div class="row" >
-                <div class="col-md-8 col-lg-12 col-xs-12 col-sm-12">
-                    <div class="pembungkus">
-                        <div class="row">
-                            <div class="col-sm-12 col-md-12 col-lg-12 col-xs-12">
-                                <div class="form-inline pembungkus-lokasi" style="float:left;">
-                                    <label>Domisili &nbsp;&nbsp;&nbsp;&nbsp;: </label>
-                                    <div class="form-group">
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionDomisili" id="optionDomisili1" value="1">HO
-                                        </label>
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionDomisili" id="optionDomisili2" value="2" checked>SITE
-                                        </label>
-                                    </div>
-                                </div>
-                            </div>
+<?php };
+// pilihan tunggal berbentuk tombol: nilai => label
+$opsi = function ($name, $id, $isi, $awal) { ?>
+    <div class="opsi" role="radiogroup">
+        <?php foreach ($isi as $nilai => $label) { ?>
+        <label><input type="radio" name="<?php echo $name; ?>" id="<?php echo $id . $nilai; ?>" value="<?php echo $nilai; ?>"<?php echo (string) $nilai === $awal ? ' checked' : ''; ?>><span><?php echo $label; ?></span></label>
+        <?php } ?>
+    </div>
+<?php };
+// tombol cetak; $format = true bila tersedia PDF dan Excel (popup pilihan format)
+$cetak = function ($nilai, $judul, $ket, $ikon, $format = false) { ?>
+    <button type="<?php echo $format ? 'button' : 'submit'; ?>" value="<?php echo $nilai; ?>" class="kartu-cetak <?php echo $format ? 'report-modal' : 'btn-aksi'; ?>">
+        <i class="fa <?php echo $ikon; ?>"></i>
+        <span><b><?php echo $judul; ?></b><small><?php echo $ket; ?></small></span>
+    </button>
+<?php };
+$jenisUpah = array();
+if ($is_pay_bulanan == 't') $jenisUpah['1'] = 'Bulanan';
+if ($is_pay_aktivitas == 't' || !count($jenisUpah)) $jenisUpah['2'] = 'Aktivitas (harian)';
+?>
+<div class="upah">
+    <h1>Laporan Daftar Upah</h1>
+    <p class="anak-judul">Isi PT dan periode, lalu pilih laporan yang ingin dicetak. Saringan lain boleh dikosongkan.</p>
+
+    <form action="<?php echo site_url('payroll/cetak_report_upah'); ?>" method="POST" attr="header" target="_blank" class="report_form">
+        <section class="kotak">
+            <h2><i class="fa fa-building-o"></i> Data utama</h2>
+            <div class="petak">
+                <div class="isian lebar">
+                    <label for="input-site-id">PT / Site <em>wajib</em></label>
+                    <div class="pasangan">
+                        <div class="input-group">
+                            <input class="form-control" id="input-site-id" name="input-site" readonly placeholder="Kode" value="">
+                            <span class="input-group-btn">
+                                <button id="btn-site" class="btn btn-default" type="button" aria-label="Pilih PT / Site"><i class="fa fa-search"></i></button>
+                            </span>
                         </div>
+                        <input class="form-control" readonly tabindex="-1" id="input-site-name" placeholder="Nama PT" aria-label="Nama PT" value="">
                     </div>
+                </div>
+                <div class="isian lebar">
+                    <label for="input-date1">Periode <em>wajib</em></label>
+                    <div class="pasangan sama">
+                        <input id="input-date1" name="input-date1" class="form-control date" value="<?php echo date('01/m/Y'); ?>">
+                        <span>s.d</span>
+                        <input id="input-date2" name="input-date2" class="form-control date" aria-label="Periode akhir" value="<?php echo date('t/m/Y'); ?>">
+                    </div>
+                    <div class="cepat">
+                        <button type="button" data-periode="bulan">1 - akhir bulan</button>
+                        <button type="button" data-periode="gaji">26 - 25 bulan ini</button>
+                        <button type="button" data-geser="-1"><i class="fa fa-angle-left"></i> Mundur sebulan</button>
+                        <button type="button" data-geser="1">Maju sebulan <i class="fa fa-angle-right"></i></button>
+                    </div>
+                </div>
+                <div class="isian">
+                    <label>Jenis upah</label>
+                    <?php $opsi('optionsRadioStatus', 'optionsRadioStatus', $jenisUpah, isset($jenisUpah['2']) ? '2' : '1'); ?>
+                </div>
+                <div class="isian">
+                    <label>Domisili</label>
+                    <?php $opsi('optionDomisili', 'optionDomisili', array('1' => 'HO', '2' => 'Site'), '2'); ?>
                 </div>
             </div>
-            <div class="separator">&nbsp;</div>
-            <div class="separator">&nbsp;</div>
-            <div class="separator">&nbsp;</div>
-            <div class="separator">&nbsp;</div>
-            <div class="row" >
-                <div class="col-md-8 col-xs-12">
-                    <div class="form-group">
-                        <table>
-                            <tr>
-                                <td><label style="width:120px;">PT / SITE</label></td>
-                                <td><label style="width:20px;">:</label></td>
-                                <td>
-                                    <div class="input-group custom-search-form col-lg-6">
-                                        <input class="form-control" id="input-site-id" name="input-site" readonly="readonly" style=" cursor:pointer !important; background-color:white !important;">
-                                        <span class="input-group-btn">
-                                            <button id="btn-site" class="btn btn-default" type="button">
-                                                <i class="fa fa-chevron-down"></i>
-                                            </button>
-                                        </span>
-                                    </div>
-                                </td>
-                                <td style="padding-left:20px;">
-                                    <input class="form-control" readonly="readonly" id="input-site-name" style="width:auto; cursor:none !important; background-color:white !important;" value="PT. C B S - SITE NASSAL (INTI)">
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <div class="row">
-                <div class="col-md-8 col-lg-12 col-sm-12 col-xs-8">
-                    <div class="form-group">
-                        <table>
-                            <tr>
-                                <td><label style="width:120px;">MANDOR / KEL.</label></td>
-                                <td><label style="width:20px;">:</label></td>
-                                <td>
-                                   <div class="input-group custom-search-form">
-                                        <input class="form-control" id="input-mandor-id" name="input-mandor" style="width:145px;"  value="">
-                                        <span class="input-group-btn">
-                                            <button id="btn-mandor" class="btn btn-default" type="button">
-                                                <i class="fa fa-chevron-down"></i>
-                                            </button>
-                                        </span>
-                                    </div>
-                                </td>
-                                <td style="padding-left:20px;">
-                                    <input class="form-control" readonly="readonly" id="input-mandor-name" style="width:auto; cursor:none !important; background-color:white !important;" value="">
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <div class="row">
-                <div class="col-md-8 col-xs-12 col-lg-12 col-sm-12">
-                    <div class="form-group">
-                        <table>
-                            <tr style="height:40px;">
-                                <td><label style="width:120px;">Status Aktivitas</label></td>
-                                <td><label style="width:20px;">:</label></td>
-                                <td style="border: 1px solid;">
-                                    <div class="form-group" style="text-align:left;padding-left:10px;padding-right:10px">
-                                        <?php if ($is_pay_bulanan == "t" && $is_pay_aktivitas == "f") {?>
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionsRadioStatus" id="optionsRadioStatus1" value="1" checked>Tidak
-                                        </label>
-                                        <?php } else if($is_pay_aktivitas== 't' && $is_pay_bulanan == "f") {?>
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionsRadioStatus" id="optionsRadioStatus2" value="2" checked>Ya
-                                        </label>
-                                        <?php } else if($is_pay_aktivitas== 't' && $is_pay_bulanan == "t") {?>
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionsRadioStatus" id="optionsRadioStatus1" value="1">Tidak
-                                        </label>
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionsRadioStatus" id="optionsRadioStatus2" value="2" checked>Ya
-                                        </label>
-                                        <?php } else { ?>
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionsRadioStatus" id="optionsRadioStatus2" value="2" checked>Ya
-                                        </label>
-                                        <?php } ?>
-                                       <!--  <label class="radio-inline">
-                                            <input type="radio" name="optionsRadioStatus" id="optionsRadioStatusA" value="1">Tidak
-                                        </label>
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionsRadioStatus" id="optionsRadioStatusB" value="2" checked>Ya
-                                        </label> -->
-                                        <input type="text" id="status" name="status" value="2" style="display:none";/>
-                                    </div>
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <div class="row" style="margin-bottom:10px; ">
-                <div class="col-md-8 col-xs-12 col-lg-12 col-sm-12">
-                    <div class="form-group">
-                        <table>
-                            <tr style="height:60px;">
-                                <td><label style="width:120px;">Lokasi</label></td>
-                                <td><label style="width:20px;">:</label></td>
-                                <td style="border: 1px solid;padding-left:10px;padding-right:10px;">
-                                    <div class="form-group" style="text-align:center;">
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionsRadioDept" id="optionsRadioDept1" value="1">Tanaman
-                                        </label>
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionsRadioDept" id="optionsRadioDept2" value="2">Teknik
-                                        </label>
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionsRadioDept" id="optionsRadioDept3" value="3">Umum
-                                        </label>
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionsRadioDept" id="optionsRadioDept4" value="4">Pabrik
-                                        </label>
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionsRadioDept" id="optionsRadioDept5" value="5">CSR
-                                        </label>
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionsRadioDept" id="optionsRadioDept6" value="6">GIS
-                                        </label>
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionsRadioDept" id="optionsRadioDept7" value="7">SPI
-                                        </label>
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionsRadioDept" id="optionsRadioDept8" value="8" checked="checked">Semua
-                                        </label>
-                                        <input type="text" id="jenisDept" name="jenisDept" value="1" style="display:none";/>
-                                    </div>
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <div class="row">
-                <div class="col-md-8">
-                    <div class="form-group">
-                        <table>
-                            <tr>
-                                <td><label style="width:120px;">NPK Anggota.</label></td>
-                                <td><label style="width:20px;">:</label></td>
-                                <td>
-                                    <div class="input-group custom-search-form">
-                                        <input class="form-control" id="input-npk-id" name="input-npk" style="width:145px;"  value="">
-                                        <span class="input-group-btn">
-                                            <button id="btn-npk" class="btn btn-default" type="button">
-                                                <i class="fa fa-chevron-down"></i>
-                                            </button>
-                                        </span>
-                                    </div>
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <div class="row">
-                <div class="col-md-8">
-                    <div class="form-group">
-                        <table>
-                            <tr>
-                                <td><label style="width:120px;">Nama</label></td>
-                                <td><label style="width:20px;">:</label></td>
-                                <td>
-                                    <div class="input-group custom-search-form">
-                                        <input class="form-control" id="input-nama-id" name="input-nama" style="width:145px;"  value="">
-                                        <span class="input-group-btn">
-                                            <button id="btn-nama" class="btn btn-default" type="button">
-                                                <i class="fa fa-chevron-down"></i>
-                                            </button>
-                                        </span>
-                                    </div>
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <div class="row" style="margin-bottom:10px;">
-                <div class="col-md-8">
-                    <div class="form-group">
-                        <table>
-                            <tr>
-                                <td><label style="width:120px;">Jenis Kelamin</label></td>
-                                <td><label style="width:20px;">:</label></td>
-                                <td style="border: 1px solid;">
-                                    <div class="form-group" style="width:180px;text-align:left;padding-left:10px;">
-                                        <div class="radio">
-                                            <label>
-                                                <input type="radio" name="optionsRadioKelamin" id="optionsRadioKelamin1" value="1">Laki - Laki
-                                            </label>
-                                        </div>
-                                        <div class="radio">
-                                            <label>
-                                                <input type="radio" name="optionsRadioKelamin" id="optionsRadioKelamin2" value="2">Perempuan
-                                            </label>
-                                        </div>
-                                        <div class="radio">
-                                            <label>
-                                                <input type="radio" name="optionsRadioKelamin" id="optionsRadioKelamin3" value="3" checked>Keseluruhan
-                                            </label>
-                                        </div>
-                                    </div>
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <div class="row">
-                <div class="col-md-8">
-                    <div class="form-group">
-                        <table>
-                            <tr>
-                                <td><label style="width:120px;">Tgl Transaksi</label></td>
-                                <td><label style="width:20px;">:</label></td>
-                                <td>
-                                    <input id="input-date1" name="input-date1" class="form-control date" style="width:150px; cursor:pointer !important; background-color:white !important;" value="<?php echo date('01/m/Y'); ?>">
-                                </td>
-                                <td><label style="width:40px;text-align:center;">s/d</label></td>
-                                <td>
-                                    <input id="input-date2" name="input-date2" class="form-control date" style="width:150px; cursor:pointer !important; background-color:white !important;" value="<?php echo date('t/m/Y'); ?>">
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <div class="row">
-                <div class="col-md-8 col-xs-12">
-                    <div class="form-group">
-                        <table>
-                            <tr>
-                                <td><label style="width:120px;">Kode Aktifitas</label></td>
-                                <td><label style="width:20px;">:</label></td>
-                                <td>
-                                    <div class="input-group custom-search-form">
-                                        <input class="form-control" id="input-kdAct-id" name="input-kdAct" style="width:145px;"  value="">
-                                        <span class="input-group-btn">
-                                            <button id="btn-kdAct" class="btn btn-default" type="button">
-                                                <i class="fa fa-chevron-down"></i>
-                                            </button>
-                                        </span>
-                                    </div>
-                                </td>
-                                <td><label style="width:120px;margin-left:20px;">Lokasi / Blok</label></td>
-                                <td><label style="width:20px;">:</label></td>
-                                <td>
-                                    <div class="input-group custom-search-form">
-                                        <input class="form-control" id="input-block-id" name="input-block" value="">
-                                        <span class="input-group-btn">
-                                            <button id="btn-block" class="btn btn-default" type="button">
-                                                <i class="fa fa-chevron-down"></i>
-                                            </button>
-                                        </span>
-                                    </div>
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <div class="row" style="margin-bottom:10px;">
-                <div class="col-md-8 col-xs-12">
-                    <div class="form-group">
-                        <table>
-                            <tr>
-                                <td><label style="width:120px;">Nama Aktivitas</label></td>
-                                <td><label style="width:20px;">:</label></td>
-                                <td>
-                                    <div class="input-group custom-search-form">
-                                        <input class="form-control" id="input-nameAct-id" name="input-nameAct" value="">
-                                        <span class="input-group-btn">
-                                            <button id="btn-nameAct" class="btn btn-default" type="button">
-                                                <i class="fa fa-chevron-down"></i>
-                                            </button>
-                                        </span>
-                                    </div>
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <div class="row">
-                <div class="col-md-8">
-                    <div class="form-group">
-                        <table>
-                            <tr style="height:50px;">
-                                <td><label style="width:120px;">ID User.</label></td>
-                                <td><label style="width:20px;">:</label></td>
-                                <td>
-                                    <div class="input-group custom-search-form">
-                                        <input class="form-control" id="input-user-id" name="input-user" style="width:145px;"  value="">
-                                        <span class="input-group-btn">
-                                            <button id="btn-user" class="btn btn-default" type="button">
-                                                <i class="fa fa-chevron-down"></i>
-                                            </button>
-                                        </span>
-                                    </div>
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <div class="row-fluid">
-                <!--LEFT COL-->
-                <div class="col-md-6">
-                    <div class="pembungkus" >
-                        <div class="row" style="padding-bottom:14px;">
-                            <div class="col-md-8">
-                                <div class="form-inline pembungkus-lokasi" style="float:left;">
-                                    <label>Inti / Plasma : &nbsp;</label>
-                                    <div class="form-group">
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionLokasi" id="optionLokasi1" value="1" checked>Inti
-                                        </label>
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionLokasi" id="optionLokasi2" value="2">Plasma
-                                        </label>
-                                        <label class="radio-inline">
-                                            <input type="radio" name="optionLokasi" id="optionLokasi2" value="2">Seluruhnya
-                                        </label>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <!--RIGHT COL-->
-                <div class="col-md-6">
-                    <div class="pembungkus">
-                        <div class="row">
-                            <div class="col-md-9">
-                                <label>Nomor BAHK.</label>
-                                <div class="input-group custom-search-form">
-                                    <input id="input-bahk-id" name="input-bahk-id" class="form-control" readonly="readonly" style="cursor:pointer !important; background-color:white !important;" value="<?php if(isset($no_so)){ echo $no_so; } ?>">
+        </section>
+
+        <section class="kotak">
+            <h2><i class="fa fa-filter"></i> Saringan <small>opsional</small>
+                <button type="button" id="bersihkan" class="btn btn-default btn-sm"><i class="fa fa-eraser"></i> Kosongkan saringan</button>
+            </h2>
+            <div class="dua">
+                <div>
+                    <h3>Karyawan</h3>
+                    <div class="petak">
+                        <div class="isian lebar">
+                            <label for="input-mandor-id">Mandor / Kelompok</label>
+                            <div class="pasangan">
+                                <div class="input-group">
+                                    <input class="form-control" id="input-mandor-id" name="input-mandor" placeholder="NPK mandor" autocomplete="off" value="">
                                     <span class="input-group-btn">
-                                        <button id="btn-bahk" class="btn btn-default" type="button">
-                                            <i class="fa fa-chevron-down"></i>
-                                        </button>
+                                        <button id="btn-mandor" class="btn btn-default" type="button" aria-label="Pilih mandor"><i class="fa fa-search"></i></button>
                                     </span>
                                 </div>
+                                <input class="form-control" readonly tabindex="-1" id="input-mandor-name" placeholder="Semua mandor" aria-label="Nama mandor" value="">
                             </div>
+                        </div>
+                        <?php
+                        $pilih('NPK', 'input-npk-id', 'input-npk', 'btn-npk', 'Semua');
+                        $pilih('Nama', 'input-nama-id', 'input-nama', 'btn-nama', 'Semua');
+                        ?>
+                        <div class="isian lebar">
+                            <label>Departemen</label>
+                            <?php $opsi('optionsRadioDept', 'optionsRadioDept', array('8' => 'Semua', '1' => 'Tanaman', '2' => 'Teknik', '3' => 'Umum', '4' => 'Pabrik', '5' => 'CSR', '6' => 'GIS', '7' => 'SPI'), '8'); ?>
+                        </div>
+                        <div class="isian lebar">
+                            <label>Jenis kelamin</label>
+                            <?php $opsi('optionsRadioKelamin', 'optionsRadioKelamin', array('3' => 'Semua', '1' => 'Laki-laki', '2' => 'Perempuan'), '3'); ?>
                         </div>
                     </div>
                 </div>
-            </div>
-            <div class="row" style="margin-top:120px;">
-                 <div class="col-md-6" >
-                    <input type="text" id="aksi" name="aksi" value="0" />
-                    <button id="btn-submit1" value="1" type="button" class="btn btn-primary report-modal" data-toggle="tooltip" data-placement="top" title="Cetak Detail Aktivitas Kemandoran">
-                        <p class="fa fa-file-text" style="margin:0 0 0px;"></p>
-                    </button>
-                    <button id="btn-submit2" value="2" type="submit" class="btn btn-primary" data-toggle="tooltip" data-placement="top" title="Cetak Detail Aktivitas Karyawan (KHL)" style="margin-left:5px;">
-                        <p class="fa fa-file-text" style="margin:0 0 0px;"></p>
-                    </button>
-                    <button id="btn-submit3" value="3" type="submit" class="btn btn-primary " style="margin-left:5px;" data-toggle="tooltip" data-placement="top" title="Cetak Detail Aktivitas Karyawan (KHT)">
-                        <p class="fa fa-file-text" style="margin:0 0 0px;"></p>
-                    </button>
-                    <button id="btn-submit4" value="4" type="button" class="btn btn-primary report-modal" style="margin-left:5px;" data-toggle="tooltip" data-placement="top" title="Cetak Detail Aktivitas Karyawan (KHT & KHL)">
-                        <p class="fa fa-file-text" style="margin:0 0 0px;"></p>
-                    </button>
-                    <button id="btn-submit12" value="12" type="submit" class="btn btn-primary" style="margin-left:5px;" data-toggle="tooltip" data-placement="top" title="Cetak Detail Aktivitas Karyawan (Pecahan Uang)">
-                        <p class="fa fa-file-text" style="margin:0 0 0px;"></p>
-                    </button>
-                    <button type="submit" id="btn-submit6" value="6" class="btn btn-primary" >
-                        <p style="margin:0 0 0px;">Export ke EXCEL</p>
-                    </button>
-                    <button type="submit" id="btn-submit7" value="7" class="btn btn-primary" style="display:none;">
-                        <p style="margin:0 0 0px;">sembunyi</p>
-                    </button>
-                    <button type="submit"  id="btn-submit5" value="5" class="btn btn-warning" >
-                        <p style="margin:0 0 0px;">SLIP GAJI</p>
-                    </button>
-                    <button type="submit" id="btn-submit20" value="20" class="btn btn-warning" >
-                        <p style="margin:0 0 0px;">SLIP POTONGAN</p>
-                    </button>
-                    <button type="submit" id="btn-submit21" value="21" class="btn btn-warning" >
-                        <p style="margin:0 0 0px;">SLIP BONUS</p>
-                    </button>
-                 </div>
-                 <div class="col-md-6" >
-                    <div class="pembungkus">
-                    <input type="text" id="periodeAwal" style="display:none;">
-                    <input type="text" id="periodeAkhir" style="display:none;">
-                    <button type="button" id='cetak-action2'  value="8" data-toggle="tooltip" data-placement="top" title="Cetak ke Layar Transaksi Aktivitas" class="btn btn-primary report-modal" >
-                        <p class="fa fa-file-text" style="margin:0 0 0px;"></p>
-                    </button>
-                    <button id='cetak-action3'  value="9" type="button" data-toggle="tooltip" data-placement="top" title="Cetak ke Layar Rekap Transaksi Aktivitas" class="btn btn-primary report-modal" >
-                        <p class="fa fa-file-text" style="margin:0 0 0px;"></p>
-                    </button>
-                    <button id='cetak-action4'  value="10" type="button" data-toggle="tooltip" data-placement="top" title="Cetak ke Layar Transaksi Aktivitas" class="btn btn-primary report-modal" >
-                        <p class="fa fa-file-text" style="margin:0 0 0px;"></p>
-                    </button>
-                    <button id='cetak-action5' value="11" type="button" data-toggle="tooltip" data-placement="top" title="Cetak ke Layar Rekap Transaksi Aktivitas" class="btn btn-primary report-modal" >
-                        <p class="fa fa-file-text" style="margin:0 0 0px;"></p>
-                    </button>
-                     <button id='cetak-action13'  value="13" type="button" data-toggle="tooltip" data-placement="top" title="Daftar Upah berdasarkan BAHK" class="btn btn-primary report-modal" >
-                        Daftar Upah
-                    </button>
-                    <button id='cetak-action14'  value="14" type="button" data-toggle="tooltip" data-placement="top" title="Daftar Upah berdasarkan BAHK" class="btn btn-primary report-modal" >
-                        Rekap Daftar Upah
-                    </button> * tombol ini harus memasukkan no bahk
+                <div>
+                    <h3>Aktivitas <small>hanya untuk upah aktivitas, tidak berlaku untuk slip</small></h3>
+                    <div class="petak">
+                        <?php
+                        $pilih('Kode aktivitas', 'input-kdAct-id', 'input-kdAct', 'btn-kdAct', 'Semua');
+                        $pilih('Lokasi / Blok', 'input-block-id', 'input-block', 'btn-block', 'Semua');
+                        $pilih('Nama aktivitas', 'input-nameAct-id', 'input-nameAct', 'btn-nameAct', 'Semua');
+                        $pilih('User posting', 'input-user-id', 'input-user', 'btn-user', 'Semua');
+                        ?>
+                    </div>
                 </div>
-                 </div>
             </div>
-        </form>         
-    </div>
+        </section>
+
+        <div id="peringatan" role="alert" hidden><i class="fa fa-exclamation-circle"></i> <span></span></div>
+
+        <section class="kotak">
+            <h2><i class="fa fa-calendar"></i> Laporan per periode</h2>
+            <div class="daftar-cetak">
+                <?php
+                $cetak(30, 'Tampilkan di layar', 'Bisa dicari, disaring, diurutkan', 'fa-table utama');
+                $cetak(1, 'Rekap per kemandoran', 'Lembar tanda tangan, PDF / Excel', 'fa-file-text-o', true);
+                $cetak(4, 'Rincian harian', 'Semua karyawan, PDF / Excel', 'fa-list-alt', true);
+                $cetak(3, 'Rincian harian KHT', 'PDF', 'fa-list-alt');
+                $cetak(2, 'Rincian harian KHL', 'PDF', 'fa-list-alt');
+                $cetak(12, 'Pecahan uang', 'Kebutuhan uang tunai, PDF', 'fa-money');
+                $cetak(6, 'Data mentah', 'Excel', 'fa-file-excel-o');
+                ?>
+            </div>
+            <h3>Slip karyawan</h3>
+            <div class="daftar-cetak">
+                <?php
+                $cetak(5, 'Slip gaji', 'Periode harus sama dengan periode gaji', 'fa-credit-card');
+                $cetak(20, 'Slip tunjangan &amp; potongan lain', 'Periode harus sama dengan periode gaji', 'fa-credit-card');
+                $cetak(21, 'Slip bonus / THR', 'Menurut tanggal bonus', 'fa-credit-card');
+                ?>
+            </div>
+        </section>
+
+        <section class="kotak">
+            <h2><i class="fa fa-file-o"></i> Laporan per nomor BAHK</h2>
+            <div class="bahk"><?php $pilih('Nomor BAHK <em>wajib untuk laporan di bawah</em>', 'input-bahk-id', 'input-bahk-id', 'btn-bahk', 'Pilih nomor BAHK', true); ?></div>
+            <div class="daftar-cetak" data-bahk>
+                <?php
+                $cetak(31, 'Tampilkan di layar', 'Daftar upah BAHK ini', 'fa-table utama');
+                $cetak(13, 'Daftar upah', 'Per karyawan, PDF / Excel', 'fa-file-text-o', true);
+                $cetak(14, 'Rekap per mandor', 'PDF / Excel', 'fa-file-text-o', true);
+                $cetak(8, 'Aktivitas, ringkas', 'Per afdeling, PDF / Excel', 'fa-leaf', true);
+                $cetak(9, 'Aktivitas, rinci', 'Sampai blok, PDF / Excel', 'fa-leaf', true);
+                $cetak(10, 'S.d bulan ini, ringkas', 'Bulan lalu dan akumulasi', 'fa-line-chart', true);
+                $cetak(11, 'S.d bulan ini, rinci', 'Bulan lalu dan akumulasi per blok', 'fa-line-chart', true);
+                ?>
+            </div>
+        </section>
+        <input type="hidden" id="aksi" name="aksi" value="30">
+        <input type="hidden" id="periodeAwal">
+        <input type="hidden" id="periodeAkhir">
+    </form>
 </div>
 
 <div class="modal fade" id="global-modal" tabindex="-1" role="dialog" aria-labelledby="global-modal-label" aria-hidden="true">

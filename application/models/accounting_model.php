@@ -2,6 +2,55 @@
 
 Class Accounting_model extends CI_Model {
     // Fetch data according to per_page limit.dor
+  /**
+   * Daftar PT untuk popup: PT yang menjadi hak user beserta baris induknya (level 0, 1, 2).
+   * Induk hanya judul kelompok (is_header = true), bukan PT yang boleh dipilih.
+   */
+  public function fetch_site_popup($data = "") {
+    $site = $this->fetch_site_data($data);
+    if ($site === false || (isset($data['site']) && $data['site'] != "")) {
+      return $site;
+    }
+    $ada = array();
+    $induk = array();
+    foreach ($site as $row) {
+      $kode = trim($row->kode_pt);
+      $ada[$kode] = true;
+      $induk[substr($kode,0,1).'0000'] = true;
+      $induk[substr($kode,0,3).'00'] = true;
+      $induk[substr($kode,0,4).'0'] = true;
+    }
+    $cari = array_map('strval', array_keys(array_diff_key($induk, $ada)));
+    if (count($cari) == 0) {
+      return $site;
+    }
+    $query = $this->db->query("SELECT a.kode_pt,a.nama_pt,
+                              a.no_lokasi,a.area,a.option_level,a.status_aktif,null as multiplier,
+                              a.npk_ktu,a.npk_gudang,a.pt,true as is_header
+                              FROM accounting.tperusahaan a
+                              WHERE a.option_level < 3
+                              AND a.kode_pt in (".implode(',', array_fill(0, count($cari), '?')).")", $cari);
+    $site = array_merge($site, $query->result());
+    usort($site, function($a, $b){ return strcmp($a->kode_pt, $b->kode_pt); });
+    return $site;
+  }
+
+  /** Kode PT yang menjadi hak user; null bila tidak dibatasi (admin tanpa PT terdaftar). */
+  public function pt_hak() {
+    $kode = array();
+    foreach ((array) $this->session->userdata('session_hak_pt') as $pt) {
+      $pt = trim(str_replace("'", '', $pt));
+      if ($pt != '') $kode[] = $pt;
+    }
+    if ($this->session->userdata['session_hak']['is_admin'] != 't') {
+      return $kode;
+    }
+    if (count($kode) == 0) return null;
+    $aktif = $this->db->query("select 1 from accounting.tperusahaan where option_level = 3 and kode_pt in ("
+      .implode(',', array_fill(0, count($kode), '?')).") limit 1", $kode);
+    return $aktif->num_rows() > 0 ? $kode : null;
+  }
+
   public function fetch_site_data($data = "") {
     $where = "";
     $arrayTxt = implode( ',', $this->session->userdata['session_hak_pt']);
@@ -31,7 +80,13 @@ Class Accounting_model extends CI_Model {
             $where .=' and ';
           }
         $where .= "  a.is_pabrik ='t'";
-      }else if ($this->session->userdata['session_hak']['is_admin'] != 't') {
+      }else if ($this->session->userdata['session_hak']['is_admin'] == 't') {
+        // Admin yang PT-nya dicentang di Setup User hanya melihat PT tersebut.
+        // Admin tanpa PT yang masih terdaftar tetap melihat semua, supaya tidak terkunci.
+        if (!isset($data['full']) && !isset($data['admin_full']) && $this->pt_hak() !== null) {
+          $where .= (strlen($where) == 0 ? ' where ' : ' and ')." a.kode_pt in (".$arrayTxt.")";
+        }
+      }else{
        
 
       if(!isset($data['full']) ){
@@ -40,7 +95,7 @@ Class Accounting_model extends CI_Model {
           }else{
             $where .=' and ';
           }
-          $where .= " a.kode_pt in (".$arrayTxt.")";
+          $where .= " a.kode_pt in (".($arrayTxt != '' ? $arrayTxt : "''").")";
       }
     }  
 
@@ -1734,7 +1789,7 @@ Class Accounting_model extends CI_Model {
                                   str_replace("-","",$param['perkiraan'][$i]),
                                   $param['dept'],
                                   $param['satuan'][$i],
-                                  $param['norma'][$i],
+                                  is_numeric($param['norma'][$i]) ? $param['norma'][$i] : 0,
                                   '2'));
     }
 
@@ -1782,7 +1837,7 @@ Class Accounting_model extends CI_Model {
                                 str_replace("-","",$param['perkiraan'][$i]),
                                 $param['dept'],
                                 $param['satuan'][$i],
-                                $param['norma'][$i],
+                                is_numeric($param['norma'][$i]) ? $param['norma'][$i] : 0,
                                 '2'));
 
       $container = str_replace("-","",$param['kode'][$i]);

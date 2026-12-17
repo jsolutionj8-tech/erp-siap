@@ -293,6 +293,7 @@ $(document).ready(function() {
           $("#status_kawin"+out[0]["sts_kawin"]).attr('checked', true);
           $("#status_makan"+out[0]["sts_makan"]).attr('checked', true);
           $("#status"+out[0]["status_karyawan"]).attr('checked', true);
+          $("#status_biodata" + ((out[0]["status_biodata"] || 'KARYAWAN').toUpperCase())).prop('checked', true);
           $("#status_jabatan"+out[0]["sts_jabatan"]).attr('checked', true);
           $("#mulaikontrak").val(awal_kontrak);
           $("#akhirkontrak").val(akhir_kontrak);      
@@ -409,6 +410,7 @@ $(document).ready(function() {
         $("#input-site-id").val("");
         $(".number").val('0');
         $("#aksi").val('insert');
+        $("#status_biodataKARYAWAN").prop('checked', true);
         $("#imageBio").val('');
         $("#blah").attr('src',$("#urlnoPic").val());
         $("#npk").removeAttr("readonly","readonly");

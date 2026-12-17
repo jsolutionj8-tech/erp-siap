@@ -192,6 +192,13 @@ Class Laporan_payroll_model extends CI_Model {
       return $query->result() ; 
     }
 
+    /** Filter Status Biodata (KARYAWAN / PETANI) untuk semua jenis Laporan Master Biodata. */
+    private function where_status_biodata($where,$data){
+      $status = isset($data['status_biodata']) ? $data['status_biodata'] : '';
+      if ($status != 'KARYAWAN' && $status != 'PETANI') return $where;
+      return $where.($where == "" ? " where " : " and ")."coalesce(status_biodata,'KARYAWAN') = '".$status."'";
+    }
+
     public function firstLevelBio($data){
       $where = "";
       $arrayTxt = implode( ',', $this->session->userdata['session_hak_pt']);
@@ -318,13 +325,14 @@ Class Laporan_payroll_model extends CI_Model {
             $where .="status_karyawan = '".$data['status_karyawan']."'";
           
       }
+      $where = $this->where_status_biodata($where,$data);
       if ($data['telpon'] != ""){
           if(strlen($where) > 0){
             $where .= " and ";
           }else{
             $where .= " where ";
           }
-            $where .="telpon = '".$data['telpon']."' or hp ='".$data['telpon']."'";
+            $where .="(telpon = '".$data['telpon']."' or hp ='".$data['telpon']."')";
           
       }
       if ($data['status_foto'] != ""){
@@ -511,13 +519,14 @@ Class Laporan_payroll_model extends CI_Model {
             $where .="a.status_karyawan = '".$data['status_karyawan']."'";
           
       }
+      $where = $this->where_status_biodata($where,$data);
       if ($data['telpon'] != ""){
           if(strlen($where) > 0){
             $where .= " and ";
           }else{
             $where .= " where ";
           }
-            $where .="a.telpon = '".$data['telpon']."' or hp ='".$data['telpon']."'";
+            $where .="(a.telpon = '".$data['telpon']."' or a.hp ='".$data['telpon']."')";
           
       }
       if ($data['status_foto'] != ""){
@@ -787,13 +796,14 @@ Class Laporan_payroll_model extends CI_Model {
             $where .="status_karyawan = '".$data['status_karyawan']."'";
           
       }
+      $where = $this->where_status_biodata($where,$data);
       if ($data['telpon'] != ""){
           if(strlen($where) > 0){
             $where .= " and ";
           }else{
             $where .= " where ";
           }
-            $where .="telpon = '".$data['telpon']."' or hp ='".$data['telpon']."'";
+            $where .="(telpon = '".$data['telpon']."' or hp ='".$data['telpon']."')";
           
       }
       if ($data['status_foto'] != ""){
@@ -941,13 +951,14 @@ Class Laporan_payroll_model extends CI_Model {
             $where .="a.status_karyawan = '".$data['status_karyawan']."'";
           
       }
+      $where = $this->where_status_biodata($where,$data);
       if ($data['telpon'] != ""){
           if(strlen($where) > 0){
             $where .= " and ";
           }else{
             $where .= " where ";
           }
-            $where .="a.telpon = '".$data['telpon']."' or hp ='".$data['telpon']."'";
+            $where .="(a.telpon = '".$data['telpon']."' or a.hp ='".$data['telpon']."')";
           
       }
 
@@ -1124,6 +1135,8 @@ Class Laporan_payroll_model extends CI_Model {
 
   public function report_upah_rekap($data){
     $where = "";
+    // per_ba: satu baris per BAHK, supaya komponen bulanan bisa dihitung tepat sekali (lihat baris_upah)
+    $ba = isset($data['per_ba']);
     if($data['kode_pt'] != "") {
       $where .= " and tad.kode_pt = '".$data['kode_pt']."'";
     }
@@ -1220,7 +1233,7 @@ Class Laporan_payroll_model extends CI_Model {
                                 gdb.t_lain as t_lain,
                                 gdb.p_lain as p_lain,
                                 gdb.uang_cuti,
-                                gdb.uang_pisah
+                                gdb.uang_pisah".($ba ? ", gdb.no_ba, gdb.kode_pt_bio" : "")."
                                 FROM payroll.TRANSAKSI_AKTIFITAS_HEADING tah 
                                 INNER JOIN payroll.transaksi_aktifitas_detail_bulanan tad ON tah.KODE_PT = tad.KODE_PT AND tah.NPK_MANDOR = tad.NPK_MANDOR AND tah.TGL_REGISTER = tad.TGL_REGISTER 
                                 LEFT JOIN payroll.MASTER_BIODATA mb ON tad.NO_NPK = mb.NO_NPK
@@ -1261,7 +1274,7 @@ Class Laporan_payroll_model extends CI_Model {
                                 ,gdb.t_lain,
                                 gdb.p_lain,
                                 gdb.uang_cuti,
-                                gdb.uang_pisah
+                                gdb.uang_pisah".($ba ? ", gdb.no_ba, gdb.kode_pt_bio" : "")."
                                 ORDER by mb.nama");
     }else{
       $query = $this->db->query("SELECT 
@@ -1304,7 +1317,7 @@ Class Laporan_payroll_model extends CI_Model {
                                 gd.p_jp_kry as p_jp_kry,
                                 gd.p_jp_prs as p_jp_prs,
                                 gd.t_lain as t_lain,
-                                gd.p_lain as p_lain
+                                gd.p_lain as p_lain".($ba ? ", gd.no_ba, gd.kode_pt_bio as kode_pt_gaji" : "")."
                              
                                 FROM payroll.TRANSAKSI_AKTIFITAS_HEADING tah 
                                 RIGHT JOIN payroll.TRANSAKSI_AKTIFITAS_DETAIL tad ON tah.KODE_PT = tad.KODE_PT AND tah.NPK_MANDOR = tad.npk_mandor AND tah.TGL_REGISTER = tad.TGL_REGISTER 
@@ -1345,7 +1358,7 @@ Class Laporan_payroll_model extends CI_Model {
                                 gd.p_lain,
                                 gd.p_jks_kry,
                                 gd.p_jht_kry,
-                                tad.mandor_asal
+                                tad.mandor_asal".($ba ? ", gd.no_ba, gd.kode_pt_bio" : "")."
                                 ORDER by mb.nama");
 
        // $query = $this->db->query("SELECT 
@@ -1434,6 +1447,164 @@ Class Laporan_payroll_model extends CI_Model {
     } else {
       return false;
     }
+  }
+
+  /** Kolom angka Daftar Upah: kunci => array(label, kelompok, desimal). Status 1 = bulanan, 2 = aktivitas. */
+  public function kolom_upah($status){
+    if ($status == '1') {
+      return array(
+        'hk'=>array('HK','',1),
+        'gpok'=>array('Gaji Pokok','Pendapatan',0),
+        'tunjangan'=>array('Tunjangan','Pendapatan',0),
+        'lembur'=>array('Lembur','Pendapatan',0),
+        'uang_pisah'=>array('Uang Pisah','Pendapatan',0),
+        'uang_cuti'=>array('Uang Cuti','Pendapatan',0),
+        'potongan_lain'=>array('Potongan','Potongan',0),
+        'bpjs'=>array('BPJS','Potongan',0),
+        'jumlah'=>array('Jumlah','Diterima',0),
+      );
+    }
+    return array(
+      'hk'=>array('HK','',1),
+      'nilai_hk'=>array('Nilai HK','Pendapatan',0),
+      'premi'=>array('Premi','Pendapatan',0),
+      't_jabatan'=>array('T. Jabatan','Pendapatan',0),
+      't_transport'=>array('Transport','Pendapatan',0),
+      'puding'=>array('Puding','Pendapatan',0),
+      't_makan'=>array('Makan','Pendapatan',0),
+      'lembur'=>array('Lembur','Pendapatan',0),
+      'pinalti'=>array('Pinalti','Potongan',0),
+      'bpjs'=>array('BPJS','Potongan',0),
+      'p_kop'=>array('Koperasi','Potongan',0),
+      'p_makan'=>array('Pot. Makan','Potongan',0),
+      'p_pinjaman'=>array('Pinjaman','Potongan',0),
+      'jumlah'=>array('Jumlah','Diterima',0),
+    );
+  }
+
+  /** Nama dari master biodata untuk NPK yang tidak ketemu di PT transaksinya (NPK unik). */
+  private function nama_npk($npk){
+    $nama = array();
+    foreach (array_chunk(array_values(array_unique($npk)), 1000) as $bagian) {
+      $q = $this->db->query("select trim(no_npk) as no_npk,trim(nama) as nama from payroll.master_biodata where trim(no_npk) in ("
+        .implode(',', array_fill(0, count($bagian), '?')).")", $bagian);
+      foreach ($q->result() as $r) $nama[$r->no_npk] = $r->nama;
+    }
+    return $nama;
+  }
+
+  /** BPJS upah aktivitas hanya dipotong di PT asal karyawan, bukan di PT tempat ia diperbantukan. */
+  private function bpjs_karyawan($r){
+    $asal = isset($r->kode_pt_gaji) && trim($r->kode_pt_gaji) != '' ? $r->kode_pt_gaji : (isset($r->kode_pt_bio) ? $r->kode_pt_bio : '');
+    if (trim($asal) != trim($r->kode_pt)) return 0;
+    return (float)$r->p_jks_kry + (float)$r->p_jht_kry + (float)$r->p_jp_kry;
+  }
+
+  /**
+   * Rekap Daftar Upah, satu baris per karyawan per kemandoran; dipakai layar, PDF dan Excel.
+   * Komponen harian dijumlahkan. Komponen bulanan (gaji pokok, transport, BPJS, potongan) dihitung
+   * sekali per karyawan per BAHK walaupun ia bekerja di lebih dari satu kemandoran.
+   */
+  public function baris_upah($data,$dari_bahk=false){
+    if ($dari_bahk) {
+      $hasil = $this->report_upah_rekap_by_ba($data);
+    } else {
+      $data['per_ba'] = true;
+      $hasil = $this->report_upah_rekap($data);
+    }
+    if ($hasil == false) return array();
+
+    $bulanan = $data['status'] == '1';
+    $kolom = $this->kolom_upah($data['status']);
+    $baris = array(); $sudah = array(); $cari = array();
+    foreach ($hasil as $r) {
+      $npk = trim($r->no_npk);
+      $mandor = trim($bulanan ? $r->npk_mandor : $r->mandor_asal);
+      $sekali = $npk.'|'.trim($r->kode_pt).'|'.($dari_bahk ? '' : trim($r->no_ba));
+      $pertama = !isset($sudah[$sekali]);
+      if ($dari_bahk && !$pertama) continue; // seluruh angka BAHK sudah per karyawan
+      $sudah[$sekali] = true;
+
+      $v = array('hk'=>(float)$r->hk,'lembur'=>(float)$r->lembur);
+      if ($bulanan) {
+        $bpjs_prs = (float)$r->t_jkk_prs + (float)$r->t_jht_prs + (float)$r->t_jp_prs + (float)$r->t_jkm_prs + (float)$r->t_jks_prs;
+        if ($pertama) {
+          $v['gpok'] = (float)$r->gpok;
+          $v['tunjangan'] = (float)$r->t_jabatan + (float)$r->t_makan + (float)$r->t_transport + (float)$r->t_lain + $bpjs_prs;
+          $v['potongan_lain'] = (float)$r->p_pinjaman + (float)$r->p_sp + (float)$r->p_kop + (float)$r->p_makan + (float)$r->p_lain + $bpjs_prs;
+          $v['uang_pisah'] = (float)$r->uang_pisah;
+          $v['uang_cuti'] = (float)$r->uang_cuti;
+          $v['bpjs'] = (float)$r->p_jks_kry + (float)$r->p_jht_kry + (float)$r->p_jp_kry;
+        }
+      } else {
+        foreach (array('nilai_hk','premi','t_jabatan','puding','t_makan','pinalti') as $k) $v[$k] = (float)$r->$k;
+        if ($pertama) {
+          foreach (array('t_transport','p_kop','p_makan','p_pinjaman') as $k) $v[$k] = (float)$r->$k;
+          $v['bpjs'] = $this->bpjs_karyawan($r);
+        }
+      }
+
+      $kunci = trim($r->kode_pt).'|'.$mandor.'|'.$npk;
+      if (!isset($baris[$kunci])) {
+        $baris[$kunci] = array('kode_pt'=>trim($r->kode_pt),'nama_pt'=>trim($r->nama_pt),'mandor'=>$mandor,
+          'nama_mandor'=>trim($r->nama_mandor),'npk'=>$npk,'nama'=>trim($r->nama)) + array_fill_keys(array_keys($kolom), 0.0);
+        if ($baris[$kunci]['nama'] == '') $cari[] = $npk;
+        if ($baris[$kunci]['nama_mandor'] == '' && $mandor != '') $cari[] = $mandor;
+      }
+      foreach ($v as $k=>$n) $baris[$kunci][$k] += $n;
+    }
+
+    $nama = count($cari) ? $this->nama_npk($cari) : array();
+    foreach ($baris as $i=>$b) {
+      if ($b['nama'] == '' && isset($nama[$b['npk']])) $baris[$i]['nama'] = $nama[$b['npk']];
+      if ($b['nama_mandor'] == '' && isset($nama[$b['mandor']])) $baris[$i]['nama_mandor'] = $nama[$b['mandor']];
+      foreach ($kolom as $k=>$def) {
+        if ($def[1] == 'Pendapatan') $baris[$i]['jumlah'] += $b[$k];
+        if ($def[1] == 'Potongan') $baris[$i]['jumlah'] -= $b[$k];
+      }
+    }
+    usort($baris, function($a,$b){
+      return strcmp($a['kode_pt'].'|'.$a['nama_mandor'].'|'.$a['mandor'].'|'.$a['nama'].'|'.$a['npk'], $b['kode_pt'].'|'.$b['nama_mandor'].'|'.$b['mandor'].'|'.$b['nama'].'|'.$b['npk']);
+    });
+    return $baris;
+  }
+
+  /** Rincian harian. 'transport' dan 'bpjs' (bulanan) hanya terisi di baris pertama karyawan per BAHK. */
+  public function baris_upah_detail($data){
+    $hasil = $this->report_upah_detail($data);
+    if ($hasil == false) return array();
+    $baris = array(); $sudah = array(); $cari = array();
+    foreach ($hasil as $r) {
+      $npk = trim($r->no_npk); $mandor = trim($r->mandor_asal);
+      $sekali = $npk.'|'.trim($r->kode_pt).'|'.trim($r->no_ba);
+      $pertama = !isset($sudah[$sekali]);
+      $sudah[$sekali] = true;
+      $b = array('kode_pt'=>trim($r->kode_pt),'nama_pt'=>trim($r->nama_pt),'mandor'=>$mandor,'nama_mandor'=>trim($r->nama_mandor_asal),
+        'npk'=>$npk,'nama'=>trim($r->nama),'tanggal'=>$r->tgl_register,'blok'=>trim($r->kode_blok),'kode_aktivitas'=>trim($r->kode_activity),
+        'pekerjaan'=>trim($r->nama_pekerjaan),'hk'=>(float)$r->hk,'nilai_hk'=>(float)$r->nilai_hk,'fisik'=>(float)$r->fisik_hasil,
+        'satuan'=>trim($r->satuan_hasil),'premi'=>(float)$r->premi,'t_jabatan'=>(float)$r->t_jabatan,
+        'puding'=>(float)$r->puding + (float)$r->t_makan,'lembur'=>(float)$r->lembur,'pinalti'=>(float)$r->pinalti);
+      $b['jumlah'] = $b['nilai_hk'] + $b['premi'] + $b['t_jabatan'] + $b['puding'] + $b['lembur'] - $b['pinalti'];
+      $b['transport'] = $pertama ? (float)$r->t_transport : 0;
+      $b['bpjs'] = $pertama ? $this->bpjs_karyawan($r) : 0;
+      $b['no_skb'] = trim($r->no_fkb,' -');
+      $b['barcode'] = trim($r->kode_barcode,' -');
+      $b['nama_barang'] = trim($r->nama_barang);
+      $b['qty_barang'] = (float)$r->fisik_barang;
+      $b['id_posting'] = trim($r->id_posting,' -');
+      if ($b['nama'] == '') $cari[] = $npk;
+      if ($b['nama_mandor'] == '' && $mandor != '') $cari[] = $mandor;
+      $baris[] = $b;
+    }
+    $nama = count($cari) ? $this->nama_npk($cari) : array();
+    foreach ($baris as $i=>$b) {
+      if ($b['nama'] == '' && isset($nama[$b['npk']])) $baris[$i]['nama'] = $nama[$b['npk']];
+      if ($b['nama_mandor'] == '' && isset($nama[$b['mandor']])) $baris[$i]['nama_mandor'] = $nama[$b['mandor']];
+      $baris[$i]['_urut'] = $b['kode_pt'].'|'.$baris[$i]['nama_mandor'].'|'.$b['mandor'].'|'.$baris[$i]['nama'].'|'.$b['npk'].'|'
+        .substr($b['tanggal'],6,4).substr($b['tanggal'],3,2).substr($b['tanggal'],0,2).sprintf('%07d',$i);
+    }
+    usort($baris, function($a,$b){ return strcmp($a['_urut'],$b['_urut']); });
+    return $baris;
   }
 
   public function report_upah_detail($data){
@@ -1542,6 +1713,9 @@ Class Laporan_payroll_model extends CI_Model {
                                 tad.pinalti ,
                                 gdb.p_jks_kry,
                                 gdb.p_jht_kry,
+                                gdb.p_jp_kry,
+                                gdb.kode_pt_bio,
+                                tah.no_ba,
                                 tah.flag as flag,
                                 tad.jenis_act as jenis_pekerjaan,
                                 n.nama_organisasi as jabatan_mandor_asal,
@@ -1564,7 +1738,7 @@ Class Laporan_payroll_model extends CI_Model {
                                 left join inventory.master_barang mba on tad.kode_pt=mba.kode_pt and mba.kode_barcode=tad.kode_barcode
                                 left join inventory.master_jenis_barang mj on mba.kode_pt=mj.kode_pt and mba.kode_jenis = mj.kode_jenis
 
-                                WHERE 1=1 AND tah.lokasi = '".$data['lokasi']."' AND (tah.FLAG='2' OR tah.FLAG='3') and  tad.no_npk <> '-'   ".$where." order by tad.kode_pt,tad.mandor_asal");
+                                WHERE 1=1 AND tah.lokasi = '".$data['lokasi']."' AND (tah.FLAG='2' OR tah.FLAG='3') and  tad.no_npk <> '-'   ".$where." order by tad.kode_pt,tad.mandor_asal,mb.nama,tad.no_npk,tad.tgl_register");
       
     
     if ($query->num_rows() > 0) {
@@ -2456,13 +2630,14 @@ Class Laporan_payroll_model extends CI_Model {
             $where .="a.status_karyawan = '".$data['status_karyawan']."'";
           
       }
+      $where = $this->where_status_biodata($where,$data);
       if ($data['telpon'] != ""){
           if(strlen($where) > 0){
             $where .= " and ";
           }else{
             $where .= " where ";
           }
-            $where .="a.telpon = '".$data['telpon']."' or hp ='".$data['telpon']."'";
+            $where .="(a.telpon = '".$data['telpon']."' or a.hp ='".$data['telpon']."')";
           
       }
       // if ($data['umur_awal'] != "" || $data['umur_akhir'] != ""){
@@ -2524,205 +2699,159 @@ Class Laporan_payroll_model extends CI_Model {
       
     }
 
+  /** Saringan karyawan dan periode gaji (harus sama persis dengan periode BAHK) untuk slip. */
+  private function where_slip($data){
+    $where = " where gh.kode_pt = '".$data['kode_pt']."'";
+    if ($data['mandor'] != '') $where .= " and mb.npk_mandor = '".$data['mandor']."'";
+    if ($data['dept'] != '8' && $data['dept'] != '') $where .= " and mb.dept = '".$data['dept']."'";
+    if ($data['npk'] != '') $where .= " and gdb.no_npk = '".$data['npk']."'";
+    if ($data['nama'] != '') $where .= " and mb.nama = '".$data['nama']."'";
+    if ($data['gender'] == '1' || $data['gender'] == '2') $where .= " and mb.jenis_kelamin = '".$data['gender']."'";
+    return $where." and date(gh.periode_awal) = to_date('".$data['date1']."','DD/MM/YYYY') and date(gh.periode_akhir) = to_date('".$data['date2']."','DD/MM/YYYY')";
+  }
+
+  /** Identitas karyawan di slip; jabatan = master organisasi kelompok 6. */
+  private function kolom_slip(){
+    return "trim(mb.nama) as nama,trim(mb.npk_mandor) as mandor,
+      (select trim(m.nama) from payroll.master_biodata m where m.no_npk=mb.npk_mandor limit 1) as nama_mandor,
+      (select trim(o.nama_organisasi) from payroll.master_kelompok_organisasi o where o.kode_organisasi=mb.bagian and o.kelompok_organisasi='6' limit 1) as jabatan";
+  }
+
+  private function isi_slip($r,$pendapatan,$potongan,$catatan=''){
+    return array('npk'=>trim($r->no_npk),'nama'=>$r->nama,'jabatan'=>$r->jabatan,'mandor'=>$r->mandor,'nama_mandor'=>$r->nama_mandor,
+      'pendapatan'=>$pendapatan,'potongan'=>$potongan,'catatan'=>$catatan);
+  }
+
+  /**
+   * Slip Gaji. Jumlahnya sama dengan Daftar Upah: premi, puding dan pinalti ikut dihitung, dan BPJS
+   * karyawan upah aktivitas hanya dipotong di PT asalnya (lihat bpjs_karyawan).
+   * Iuran BPJS perusahaan muncul di pendapatan dan di potongan sehingga tidak mengubah yang diterima.
+   */
   public function getSlipGaji($data){
-    $where = "";
-    if($data['mandor'] != "") {
-      $where .= " and mb.npk_mandor = '".$data['mandor']."'";
-    }
-
-    if($data['status'] != "") {
-      $where .= " and gh.status_gaji = '".$data['status']."'";
-    }
-
-    if($data['dept'] != "8") {
-      $where .= " and mb.dept = '".$data['dept']."'";
-    }
-
-    if($data['npk'] != "") {
-      $where .= " and gdb.no_npk = '".$data['npk']."'";
-    }
-
-    if($data['nama'] != "") {
-      $where .= " and mb.nama = '".$data['nama']."'";
-    }
-
-    if($data['gender'] != "3") {
-      $where .= " and mb.jenis_kelamin = '".$data['gender']."'";
-    }
-
-    if($data['date1'] != "" && $data['date2'] != "") {
-      $data['date1'] = str_replace('/','-',$data['date1']);
-      $data['date2'] = str_replace('/','-',$data['date2']);
-
-      $where .= " and (date(gh.PERIODE_AWAL) = '".$data['date1']."' and  date(gh.PERIODE_AKHIR) ='".$data['date2']."')";
-    }
-
-    $query = $this->db->query("SELECT gdb.KODE_PT, 
-                              gdb.NO_BA, 
-                              gdb.NO_NPK, 
-                              mb.BAGIAN, 
-                              gdb.GAJI_POKOK, 
-                              gdb.T_JABATAN, 
-                              gdb.T_MAKAN, 
-                              gdb.T_JMKK, 
-                              gdb.T_JHT, 
-                              gdb.LEMBUR, 
-                              gdb.P_PINJAMAN, 
-                              gdb.SD_PINJAMAN, 
-                              gdb.P_SP, 
-                              gdb.P_KOP, 
-                              gdb.P_MAKAN, 
-                              gdb.P_JMKK, 
-                              gdb.P_JHT, 
-                              gdb.TOTAL, 
-                              mb.NAMA AS NAMA_ANGGOTA, 
-                              mb.NPK_MANDOR AS NPK_MANDOR, 
-                              gh.PERIODE_AWAL, 
-                              gh.PERIODE_AKHIR, 
-                              gdb.T_JKK_PRS, 
-                              gdb.T_JKM_PRS, 
-                              gdb.T_JHT_PRS, 
-                              gdb.T_JKS_PRS, 
-                              gdb.T_JP_PRS, 
-                              gdb.P_JKK_PRS,
-                              gdb.P_JKM_PRS, 
-                              gdb.P_JHT_PRS, 
-                              gdb.P_JKS_PRS,
-                              gdb.P_JP_PRS,
-                              gdb.P_JP_KRY, 
-                              gdb.P_JKS_KRY, 
-                              gdb.P_JHT_KRY, 
-                              mb.T_JKK_PRS AS PERSEN_T_JKK_PRS, 
-                              mb.T_JKM_PRS AS PERSEN_T_JKM_PRS, 
-                              mb.T_JHT_PRS AS PERSEN_T_JHT_PRS, 
-                              mb.T_JKS_PRS AS PERSEN_T_JKS_PRS, 
-                              mb.T_JP_PRS AS PERSEN_T_JP_PRS, 
-                              mb.P_JKK_PRS AS PERSEN_P_JKK_PRS, 
-                              mb.P_JKM_PRS AS PERSEN_P_JKM_PRS, 
-                              mb.P_JHT_PRS AS PERSEN_P_JHT_PRS, 
-                              mb.P_JKS_PRS AS PERSEN_P_JKS_PRS,
-                              mb.P_JP_PRS AS PERSEN_P_JP_PRS, 
-                              mb.P_JP_KRY AS PERSEN_P_JP_KRY,
-                              mb.P_JKS_KRY AS PERSEN_P_JKS_KRY, 
-                              mb.P_JHT_KRY AS PERSEN_P_JHT_KRY,
-                              gdb.t_transport,
-                              gdb.t_lain as t_lain,
-                              gdb.p_lain as p_lain 
-                              FROM (payroll.gaji_heading gh
-                              INNER JOIN payroll.gaji_detail_bulanan gdb ON (gh.NO_BA = gdb.NO_BA) AND (gh.KODE_PT = gdb.KODE_PT)) 
-                              INNER JOIN payroll.master_biodata mb ON gdb.NO_NPK = mb.NO_NPK
-                              WHERE gdb.kode_pt = '".$data['kode_pt']."'".$where."");
-      if ($query->num_rows() > 0) {
-        return $query->result();
-      } else {
-        return false;
+    $q = $this->db->query("select gdb.*,".$this->kolom_slip()."
+      from payroll.gaji_heading gh
+      join payroll.gaji_detail_bulanan gdb on gh.no_ba=gdb.no_ba and gh.kode_pt=gdb.kode_pt
+      join payroll.master_biodata mb on gdb.no_npk=mb.no_npk".$this->where_slip($data)."
+      and gh.status_gaji='".$data['status']."' order by nama_mandor,mandor,nama,gdb.no_npk");
+    $bulanan = $data['status'] == '1';
+    $slip = array();
+    foreach ($q->result() as $r) {
+      $prs = array();
+      foreach (array('JKK','JKM','JHT','JKS','JP') as $k) $prs[$k] = (float)$r->{'t_'.strtolower($k).'_prs'};
+      if (!$bulanan && trim($r->kode_pt_bio) != trim($r->kode_pt)) $prs = array_fill_keys(array_keys($prs),0.0);
+      $total_prs = array_sum($prs);
+      $pendapatan = array(
+        $bulanan ? 'Gaji pokok' : 'Nilai HK'=>(float)$r->gaji_pokok,'Premi'=>(float)$r->premi,'Lembur'=>(float)$r->lembur,
+        'Tunjangan jabatan'=>(float)$r->t_jabatan,'Uang makan'=>(float)$r->t_makan,'Transport'=>(float)$r->t_transport,'Puding'=>(float)$r->puding,
+        'Tunjangan lain'=>(float)$r->t_lain,'Uang cuti'=>(float)$r->uang_cuti,'Uang pisah'=>(float)$r->uang_pisah,'Iuran BPJS perusahaan'=>$total_prs);
+      $potongan = array(
+        'BPJS Kesehatan karyawan'=>(float)$r->p_jks_kry,'JHT karyawan'=>(float)$r->p_jht_kry,'Jaminan Pensiun karyawan'=>(float)$r->p_jp_kry,
+        'Pinjaman'=>(float)$r->p_pinjaman,'Koperasi'=>(float)$r->p_kop,'Iuran SP'=>(float)$r->p_sp,'Uang makan'=>(float)$r->p_makan,
+        'Pinalti'=>(float)$r->pinalti,'Potongan lain'=>(float)$r->p_lain,'Iuran BPJS perusahaan'=>$total_prs);
+      if (!$bulanan && $this->bpjs_karyawan($r) == 0) {
+        $potongan['BPJS Kesehatan karyawan'] = $potongan['JHT karyawan'] = $potongan['Jaminan Pensiun karyawan'] = 0;
       }
+      $catatan = array();
+      foreach ($prs as $k=>$n) if ($n != 0) $catatan[] = $k.' '.number_format($n,0,',','.');
+      $slip[] = $this->isi_slip($r,$pendapatan,$potongan,
+        count($catatan) ? 'Iuran BPJS perusahaan: '.implode(', ',$catatan).'. Dibayar perusahaan, tidak mengurangi gaji.' : '') + array('hk'=>(float)$r->hk);
+    }
+    return $slip;
   }
 
+  /** Slip tunjangan & potongan lain-lain dari master biodata, untuk karyawan yang digaji pada periode itu. */
   public function getSlipPotongan($data){
-    $where = "";
-    if($data['mandor'] != "") {
-      $where .= " and mb.npk_mandor = '".$data['mandor']."'";
+    $q = $this->db->query("select tp.tipe,tp.perhitungan,trim(tp.nama) as komponen,tp.nilai,k.*
+      from payroll.biodata_tunjangan_potongan tp
+      join (select distinct mb.no_npk,mb.gaji_pokok,".$this->kolom_slip()."
+            from payroll.gaji_heading gh
+            join payroll.gaji_detail_bulanan gdb on gh.no_ba=gdb.no_ba and gh.kode_pt=gdb.kode_pt
+            join payroll.master_biodata mb on gdb.no_npk=mb.no_npk".$this->where_slip($data).") k on trim(k.no_npk)=trim(tp.kode_npk)
+      where tp.nilai <> 0 order by k.nama_mandor,k.mandor,k.nama,k.no_npk,tp.tipe,tp.nama");
+    $slip = array();
+    foreach ($q->result() as $r) {
+      $npk = trim($r->no_npk);
+      if (!isset($slip[$npk])) $slip[$npk] = $this->isi_slip($r,array(),array());
+      $nilai = $r->perhitungan == '1' ? (float)$r->nilai / 100 * (float)$r->gaji_pokok : (float)$r->nilai; // 1 = persen dari gaji pokok
+      $sisi = $r->tipe == '1' ? 'pendapatan' : 'potongan';
+      $label = trim($r->komponen,' -') != '' ? $r->komponen : ($r->tipe == '1' ? 'Tunjangan lain' : 'Potongan lain');
+      $slip[$npk][$sisi][$label] = (isset($slip[$npk][$sisi][$label]) ? $slip[$npk][$sisi][$label] : 0) + $nilai;
     }
-
-    // if($data['status'] != "") {
-    //   $where .= " and mb.status_gaji = '".$data['status']."'";
-    // }
-
-    if($data['dept'] != "8") {
-      $where .= " and mb.dept = '".$data['dept']."'";
-    }
-
-    if($data['npk'] != "") {
-      $where .= " and mb.no_npk = '".$data['npk']."'";
-    }
-
-    if($data['nama'] != "") {
-      $where .= " and mb.nama = '".$data['nama']."'";
-    }
-
-    if($data['gender'] != "3") {
-      $where .= " and mb.jenis_kelamin = '".$data['gender']."'";
-    }
-
-    if($data['date1'] != "" && $data['date2'] != "") {
-      $data['date1'] = str_replace('/','-',$data['date1']);
-      $data['date2'] = str_replace('/','-',$data['date2']);
-
-      $where .= " and (date(gh.PERIODE_AWAL) = '".$data['date1']."' and  date(gh.PERIODE_AKHIR) ='".$data['date2']."')";
-    }
-
-    // $query = $this->db->query("SELECT gh.KODE_PT,
-    //                           gh.kode_npk,
-    //                           mb.nama as nama_anggota,
-    //                           mb.kode_bagian, 
-    //                           mo4.nama_organisasi as bagian,
-    //                           gh.tipe, 
-    //                           gh.status, 
-    //                           gh.perhitungan, 
-    //                           gh.nama, 
-    //                           gh.nilai
-    //                           FROM payroll.biodata_tunjangan_potongan gh
-    //                           LEFT JOIN payroll.master_biodata mb ON gh.kode_npk = mb.NO_NPK
-    //                           LEFT JOIN payroll.master_kelompok_organisasi mo4 ON mb.kode_bagian = mo4.kode_organisasi AND mo4.kelompok_organisasi = '4'
-    //                           WHERE gh.kode_pt = '".$data['kode_pt']."'".$where."");
-
-    $query = $this->db->query("SELECT  mb.KODE_PT,  
-                              mb.no_npk, mb.nama as nama_anggota, 
-                              mb.kode_bagian, mo4.nama_organisasi as bagian, 
-                              gh1.tipe, gh2.tipe, 
-                              gh1.status, gh2.status,  
-                              gh1.perhitungan as perhitungan1, gh1.nama as nama1, gh1.nilai as nilai1, 
-                              gh2.perhitungan as perhitungan2, gh2.nama as nama2, gh2.nilai as nilai2,mb.gaji_pokok
-                              FROM payroll.gaji_detail_bulanan gd  
-                              left join payroll.gaji_heading gh on gd.no_ba=gh.no_ba
-                              left join payroll.master_biodata mb on mb.kode_pt=gh.kode_pt and mb.no_npk=gd.no_npk
-                              LEFT JOIN payroll.master_kelompok_organisasi mo4 ON mb.kode_bagian = mo4.kode_organisasi AND mo4.kelompok_organisasi = '4' 
-                              LEFT JOIN (SELECT kode_npk, tipe, status, perhitungan, nama, nilai 
-                                        FROM payroll.biodata_tunjangan_potongan WHERE tipe = '1') gh1 ON gh1.kode_npk =  mb.no_npk
-                              LEFT JOIN (SELECT kode_npk, tipe, status, perhitungan, nama, nilai 
-                                          FROM payroll.biodata_tunjangan_potongan WHERE tipe = '2') gh2 ON gh2.kode_npk =  mb.no_npk
-                              WHERE mb.kode_pt = '".$data['kode_pt']."' AND gh1.nilai <> 0 AND gh2.nilai <> 0 ".$where."");
-
-      if ($query->num_rows() > 0) {
-        return $query->result();
-      } else {
-        return false;
-      }
+    return array_values($slip);
   }
 
+  /** Slip Bonus / THR menurut tanggal bonus. Yang diterima = bonus_detail.nilai. */
   public function get_slip_bonus($data){
-    $where = "";
-
-    if($data['npk'] != "") {
-      $where .= " and gh.no_npk = '".$data['npk']."'";
+    $where = " where gh.kode_pt = '".$data['kode_pt']."'";
+    if ($data['npk'] != '') $where .= " and gh.no_npk = '".$data['npk']."'";
+    if ($data['nama'] != '') $where .= " and mb.nama = '".$data['nama']."'";
+    $q = $this->db->query("select gh.*,to_char(c.tgl_bonus,'DD/MM/YYYY') as tanggal,coalesce(mb.nama,gh.nama_karyawan) as nama_ada,".$this->kolom_slip()."
+      from payroll.bonus_detail gh
+      join payroll.bonus_heading c on gh.no_bonus=c.no_bonus and gh.kode_pt=c.kode_pt and gh.status=c.status
+      left join payroll.master_biodata mb on gh.no_npk=mb.no_npk".$where."
+      and date(c.tgl_bonus) between to_date('".$data['date1']."','DD/MM/YYYY') and to_date('".$data['date2']."','DD/MM/YYYY')
+      order by nama_mandor,mandor,nama_ada,gh.no_npk,c.tgl_bonus");
+    $slip = array();
+    foreach ($q->result() as $r) {
+      $thr = $r->status == '2';
+      $r->nama = trim($r->nama_ada);
+      $tambahan = (float)$r->t_makan + (float)$r->t_jabatan;
+      $pokok = (float)$r->nilai + (float)$r->p_lain_lain - $tambahan;
+      $slip[] = $this->isi_slip($r,array($thr ? 'Tunjangan Hari Raya' : 'Bonus'=>$pokok,'Uang makan'=>(float)$r->t_makan,'Tunjangan jabatan'=>(float)$r->t_jabatan),
+        array('Potongan lain-lain'=>(float)$r->p_lain_lain)) + array('judul'=>$thr ? 'Slip Tunjangan Hari Raya' : 'Slip Bonus','tanggal'=>$r->tanggal);
     }
-
-    if($data['nama'] != "") {
-      $where .= " and mb.nama = '".$data['nama']."'";
-    }
-
-    if($data['date1'] != "" && $data['date2'] != "") {
-      $data['date1'] = str_replace('/','-',$data['date1']);
-      $data['date2'] = str_replace('/','-',$data['date2']);
-
-      $where .= " and (date(c.tgl_bonus) BETWEEN '".$data['date1']."' and '".$data['date2']."')";
-    }
-
-    $query = $this->db->query("SELECT *,mo4.nama_organisasi as bagian,gh.nilai as bonus
-                              FROM payroll.bonus_detail gh
-                              LEFT JOIN payroll.bonus_heading c ON gh.no_bonus = c.no_bonus
-                              LEFT JOIN payroll.master_biodata mb ON gh.no_npk = mb.NO_NPK
-                              LEFT JOIN payroll.master_kelompok_organisasi mo4 ON mb.kode_bagian = mo4.kode_organisasi AND mo4.kelompok_organisasi = '6'
-                              WHERE gh.kode_pt = '".$data['kode_pt']."'".$where."");
-      if ($query->num_rows() > 0) {
-        return $query->result();
-      } else {
-        return false;
-      }
+    return $slip;
   }
 
-  
+  /** Periode gaji terakhir sebuah PT, untuk petunjuk saat slip tidak ditemukan. */
+  public function periode_gaji($kode_pt){
+    $q = $this->db->query("select to_char(periode_awal,'DD/MM/YYYY')||' s.d '||to_char(periode_akhir,'DD/MM/YYYY') as periode
+      from payroll.gaji_heading where kode_pt=? group by periode_awal,periode_akhir order by periode_awal desc limit 4",array($kode_pt));
+    $hasil = array();
+    foreach ($q->result() as $r) $hasil[] = $r->periode;
+    return $hasil;
+  }
+
+  public function ada_bahk($no_ba,$kode_pt){
+    return $this->db->query("select 1 from payroll.gaji_heading where trim(no_ba)='".trim($no_ba)."' and trim(kode_pt)='".trim($kode_pt)."' limit 1")->num_rows() > 0;
+  }
+
+  /**
+   * Aktivitas per BAHK untuk PDF dan Excel: array(kolom, baris). Kolom: kunci => array(judul, lebar mm, desimal, grup).
+   * $tipe 8/9 = komponen upah (ringkas/rinci per blok), 10/11 = bulan lalu, bulan ini dan akumulasi.
+   */
+  public function aktivitas_bahk($no_ba,$tipe){
+    $rinci = $tipe == '9' || $tipe == '11';
+    $hasil = $tipe == '8' ? $this->firstlevelGaji($no_ba) : ($tipe == '9' ? $this->secondlevelGaji($no_ba)
+      : ($tipe == '10' ? $this->firstlevelgaji2($no_ba) : $this->secondlevelGaji2($no_ba)));
+    if ($tipe == '8' || $tipe == '9') {
+      $kolom = array('hk'=>array('HK',13,1,''),'nilai_hk'=>array('Nilai HK',24,0,''),'fisik_hasil'=>array('Fisik',21,2,''),
+        'tunjangan'=>array('Tunjangan',19,0,''),'premi'=>array('Premi',22,0,''),'puding'=>array('Puding',14,0,''),'t_makan'=>array('Makan',20,0,''),
+        'lembur'=>array('Lembur',20,0,''),'pinalti'=>array('Pinalti',15,0,''),'jumlah'=>array('Jumlah',25,0,''));
+    } else {
+      $kolom = array();
+      foreach (array('hk'=>array('Penggunaan HK',16,1),'fisik_hasil'=>array('Pencapaian Fisik',21,2),'ammount'=>array('Nilai (Rp)',26,0)) as $k=>$d) {
+        foreach (array('_lalu'=>'s.d Bln Lalu','_ini'=>'Bulan Ini','_akumulasi'=>'s.d Bln Ini') as $akhiran=>$judul) {
+          $kolom[$k.($akhiran == '_ini' ? '' : $akhiran)] = array($judul,$d[1],$d[2],$d[0]);
+        }
+      }
+    }
+    $baris = array();
+    foreach ($hasil as $r) {
+      $b = array('afdeling'=>trim($rinci ? $r->lokasi : $r->kode_blok),'kode'=>trim($r->kode_activity),'pekerjaan'=>trim($r->nama_pekerjaan),
+        'blok'=>$rinci ? trim($r->kode_blok) : '','satuan'=>isset($r->satuan) ? trim($r->satuan) : '');
+      if (isset($r->t_jabatan)) {
+        $r->tunjangan = $r->t_jabatan + $r->t_transport;
+        $r->jumlah = $r->nilai_hk + $r->tunjangan + $r->premi + $r->puding + $r->t_makan + $r->lembur - $r->pinalti;
+      }
+      foreach ($kolom as $k=>$d) $b[$k] = (float)$r->$k;
+      $baris[] = $b;
+    }
+    usort($baris, function($a,$b){
+      return strcmp($a['afdeling'].'|'.$a['kode'].'|'.$a['pekerjaan'].'|'.$a['blok'],$b['afdeling'].'|'.$b['kode'].'|'.$b['pekerjaan'].'|'.$b['blok']);
+    });
+    return array($kolom,$baris);
+  }
 
     public function firstLevelKemandoran($data){
        $where ="";
@@ -2752,7 +2881,9 @@ Class Laporan_payroll_model extends CI_Model {
          $where .=" a.status_gaji = '".$data['statusaktifitas']."'"; 
        } 
        $query = $this->db->query("select a.kode_pt as site ,a.npk_mandor as mandor ,
-                a.ket_mandor,a.kode_activity,a.kode_blok,a.kode_dept as dept,a.status_gaji as status,b.*,c.*,d.nama_activity from payroll.setup_mandor_heading a
+                a.ket_mandor,a.kode_activity,a.kode_blok,a.kode_dept as dept,a.status_gaji as status,b.*,c.*,d.nama_activity,
+                trim(a.npk_kerani) as npk_kerani,(select trim(k.nama) from payroll.master_biodata k where k.no_npk=a.npk_kerani limit 1) as nama_kerani
+                from payroll.setup_mandor_heading a
                 left join accounting.tperusahaan b on a.kode_pt=b.kode_pt
                 left join payroll.master_biodata c on a.npk_mandor = c.no_npk 
                 left join accounting.setup_kode_activity d on a.kode_activity = d.kode_activity and a.kode_pt=d.kode_pt
@@ -3594,13 +3725,14 @@ Class Laporan_payroll_model extends CI_Model {
             $where .="a.status_karyawan = '".$data['status_karyawan']."'";
           
       }
+      $where = $this->where_status_biodata($where,$data);
       if ($data['telpon'] != ""){
           if(strlen($where) > 0){
             $where .= " and ";
           }else{
             $where .= " where ";
           }
-            $where .="a.telpon = '".$data['telpon']."' or hp ='".$data['telpon']."'";
+            $where .="(a.telpon = '".$data['telpon']."' or a.hp ='".$data['telpon']."')";
           
       }
       // if ($data['umur_awal'] != "" || $data['umur_akhir'] != ""){
@@ -3635,8 +3767,31 @@ Class Laporan_payroll_model extends CI_Model {
       if($data['field'] != "") {
           $select = 'b.'.implode( ',b.', $data['field']);
       }
+      $order = "a.no_npk";
 
-      $query = $this->db->query("SELECT ".$select." FROM payroll.vw_master_biodata b INNER JOIN payroll.master_biodata a ON b.kode_pt = a.kode_pt AND b.npk = a.no_npk ".$where." order by a.no_npk"); 
+      if (isset($data['laporan'])) { // Laporan Master Biodata (layar & PDF): lihat laporan_biodata()
+        $select = $data['laporan']['select'];
+        $order = $data['laporan']['order'];
+        $pt = $data['laporan']['pt'];
+        if ($pt !== null) {
+          $izin = count($pt) > 0 ? implode(',', array_map(array($this->db,'escape'), $pt)) : "''";
+          $where .= ($where == "" ? " where " : " and ")."a.kode_pt in (".$izin.")";
+        }
+        foreach (array('direktorat'=>'direktorat','divisi'=>'divisi','dept'=>'kode_dept','kode_bagian'=>'kode_bagian','bagian'=>'bagian') as $nm=>$kolom) {
+          if ($data[$nm] != "") {
+            $where .= ($where == "" ? " where " : " and ")."a.".$kolom." = '".$data[$nm]."'";
+          }
+        }
+        foreach (array('umur'=>'tgl_lahir','kerja'=>'tgl_masuk') as $nm=>$kolom) {
+          $awal = trim($data[$nm.'_awal']) === '' ? 0 : (int)$data[$nm.'_awal'];
+          $akhir = trim($data[$nm.'_akhir']) === '' ? 999 : (int)$data[$nm.'_akhir'];
+          if ($awal > 0 || $akhir < 999) { // 0 s.d 999 = tanpa batas
+            $where .= ($where == "" ? " where " : " and ")."date_part('year',age(a.".$kolom.")) between ".$awal." and ".$akhir;
+          }
+        }
+      }
+
+      $query = $this->db->query("SELECT ".$select." FROM payroll.vw_master_biodata b INNER JOIN payroll.master_biodata a ON b.kode_pt = a.kode_pt AND b.npk = a.no_npk ".$where." order by ".$order); 
 
       if ($query->num_rows() > 0) {
         return $query->result_array();
@@ -3644,6 +3799,83 @@ Class Laporan_payroll_model extends CI_Model {
         return false;
       }
       
+    }
+
+        /**
+     * Kolom Laporan Master Biodata: kunci => array(label, kelompok, ekspresi SQL).
+     * a = payroll.master_biodata, b = payroll.vw_master_biodata
+     */
+    public function kolom_laporan_biodata(){
+      $tgl = function($k){ return "to_char(".$k.",'DD/MM/YYYY')"; };
+      return array(
+        'npk'=>array('NPK','Identitas','b.npk'),
+        'nama'=>array('Nama','Identitas','b.nama'),
+        'status_biodata'=>array('Status Biodata','Identitas',"case when a.status_biodata='PETANI' then 'Petani' else 'Karyawan' end"),
+        'status_aktif'=>array('Status Aktif','Identitas',"case when a.tgl_keluar is null then 'Aktif' else 'Keluar' end"),
+        'no_ktp'=>array('No. KTP','Identitas','b.no_ktp'),
+        'jenis_kelamin'=>array('Jenis Kelamin','Identitas','b.jenis_kelamin'),
+        'tempat_lahir'=>array('Tempat Lahir','Identitas','b.tempat_lahir'),
+        'tgl_lahir'=>array('Tgl. Lahir','Identitas',$tgl('a.tgl_lahir')),
+        'umur_tahun'=>array('Umur (Tahun)','Identitas','b.umur_tahun'),
+        'umur_bulan'=>array('Umur (Bulan)','Identitas','b.umur_bulan'),
+        'agama'=>array('Agama','Identitas','b.agama'),
+        'gol_darah'=>array('Gol. Darah','Identitas','b.gol_darah'),
+        'status_menikah'=>array('Status Menikah','Identitas','b.status_menikah'),
+        'pendidikan'=>array('Pendidikan','Identitas','b.pendidikan'),
+        'fakultas'=>array('Fakultas','Identitas','b.fakultas'),
+        'kode_pt'=>array('Kode PT','Pekerjaan','a.kode_pt'),
+        'nama_pt'=>array('PT / Site','Pekerjaan','b.nama_pt'),
+        // view vw_master_biodata menukar Site & RO, jadi dihitung dari kode aslinya
+        'domisili'=>array('Domisili','Pekerjaan',"case a.lokasi when '1' then 'HO' when '2' then 'Site' when '3' then 'RO' else '' end"),
+        'nama_lokasi'=>array('Lokasi Kerja','Pekerjaan','b.nama_lokasi'),
+        'nama_direktorat'=>array('Direktorat','Pekerjaan','b.nama_direktorat'),
+        'nama_divisi'=>array('Divisi','Pekerjaan','b.nama_divisi'),
+        'nama_departemen'=>array('Departemen','Pekerjaan','b.nama_departemen'),
+        'nama_bagian'=>array('Bagian','Pekerjaan','b.nama_bagian'),
+        'nama_jabatan'=>array('Jabatan','Pekerjaan','b.nama_jabatan'),
+        'golongan'=>array('Golongan','Pekerjaan','b.golongan'),
+        'nama_golongan'=>array('Nama Golongan','Pekerjaan','b.nama_golongan'),
+        'atasan'=>array('Atasan','Pekerjaan','b.atasan'),
+        'status_karyawan'=>array('Status Karyawan','Pekerjaan','b.status_karyawan'),
+        'status_aktifitas'=>array('Status Aktifitas','Pekerjaan','b.status_aktifitas'),
+        'tgl_masuk'=>array('Tgl. Masuk','Pekerjaan','b.tgl_masuk'),
+        'lama_kerja_tahun'=>array('Masa Kerja (Tahun)','Pekerjaan','b.lama_kerja_tahun'),
+        'lama_kerja_bulan'=>array('Masa Kerja (Bulan)','Pekerjaan','b.lama_kerja_bulan'),
+        'awal_kontrak'=>array('Awal Kontrak','Pekerjaan','b.awal_kontrak'),
+        'akhir_kontrak'=>array('Akhir Kontrak','Pekerjaan','b.akhir_kontrak'),
+        'tanggal_pengangkatan'=>array('Tgl. Pengangkatan','Pekerjaan',$tgl('b.tanggal_pengangkatan')),
+        'tgl_keluar'=>array('Tgl. Keluar','Pekerjaan',$tgl('b.tgl_keluar')),
+        'hp'=>array('No. HP','Kontak & Alamat','b.hp'),
+        'telepon'=>array('Telepon','Kontak & Alamat','b.telepon'),
+        'e_mail'=>array('E-mail','Kontak & Alamat','b.e_mail'),
+        'alamat_1'=>array('Alamat 1','Kontak & Alamat','b.alamat_1'),
+        'alamat_2'=>array('Alamat 2','Kontak & Alamat','b.alamat_2'),
+        'kota'=>array('Kota','Kontak & Alamat','b.kota'),
+        'propinsi'=>array('Propinsi','Kontak & Alamat','b.propinsi'),
+        'kode_pos'=>array('Kode Pos','Kontak & Alamat','b.kode_pos'),
+        'nama_bank'=>array('Bank','Bank & NPWP','b.nama_bank'),
+        'no_rekening'=>array('No. Rekening','Bank & NPWP','b.no_rekening'),
+        'atas_nama_bank'=>array('Atas Nama','Bank & NPWP','b.atas_nama_bank'),
+        'no_npwp'=>array('No. NPWP','Bank & NPWP','b.no_npwp'),
+        'tgl_npwp'=>array('Tgl. NPWP','Bank & NPWP',$tgl('b.tgl_npwp')),
+        'alamat_npwp_1'=>array('Alamat NPWP 1','Bank & NPWP','b.alamat_npwp_1'),
+        'alamat_npwp_2'=>array('Alamat NPWP 2','Bank & NPWP','b.alamat_npwp_2'),
+        'kota_npwp'=>array('Kota NPWP','Bank & NPWP','b.kota_npwp'),
+        'propinsi_npwp'=>array('Propinsi NPWP','Bank & NPWP','b.propinsi_npwp'),
+        'kode_pos_npwp'=>array('Kode Pos NPWP','Bank & NPWP','b.kode_pos_npwp'),
+      );
+    }
+
+    /** Data Laporan Master Biodata. $pt: kode PT yang boleh dilihat, null = semua. */
+    public function laporan_biodata($data,$pt,$order){
+      $select = array();
+      foreach ($this->kolom_laporan_biodata() as $kunci=>$k) {
+        $select[] = $k[2].' as '.$kunci;
+      }
+      $data['field'] = '';
+      $data['laporan'] = array('select'=>implode(',',$select),'order'=>$order,'pt'=>$pt);
+      $hasil = $this->model_master_biodata($data);
+      return $hasil === false ? array() : $hasil;
     }
 
     public function get_data_kary_harian($data) {

@@ -81,6 +81,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('List NPK.');
@@ -117,6 +118,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('List NPK.');
@@ -167,6 +169,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('List Item DL');
@@ -213,6 +216,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('List Item');
@@ -252,6 +256,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('List Satuan');
@@ -338,6 +343,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('Kode Aktivitas');
@@ -376,6 +382,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('List Direktorat');
@@ -429,6 +436,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('List Divisi');
@@ -481,6 +489,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('List Department');
@@ -533,6 +542,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('List Bagian');
@@ -568,6 +578,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('List Jenis pengobatan');
@@ -607,6 +618,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('List Jabatan');
@@ -645,6 +657,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('List Lokasi');
@@ -743,6 +756,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('List Karyawan');
@@ -776,6 +790,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('List Karyawan');
@@ -809,6 +824,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('List Karyawan');
@@ -842,6 +858,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('List Karyawan');
@@ -879,6 +896,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('List Perjadin');
@@ -931,6 +949,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('Kode Perkiraan');
@@ -1045,6 +1064,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('Kode Aktivitas');
@@ -1084,6 +1104,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('Jenis Pekerjaan');
@@ -1141,6 +1162,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('Kode Aktivitas');
@@ -1178,6 +1200,7 @@
             success: function(data) // Variable data contains the data we get from serverside
             { 
                 var dor     =   new Array;
+                if (!data || !data.data) { return; }
                 var n = data.data.length;
                 if (n != 0) {
                     $('#global-modal-label').text('List Karyawan');

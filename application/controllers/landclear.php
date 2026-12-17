@@ -209,7 +209,9 @@ Class Landclear extends CI_Controller {
 		if ($cek < 1){
 			$result =  $this->landclear_model->masterBlokPost($data);
 			if ($result){
-				$output=array('output'=>'true');	
+				// blok diganti nama -> pindahkan daftar petani/pemilik ke blok baru
+				$this->landclear_model->blok_petani_sync($data['site'], $data['hid_blok'], $data['blok']);
+				$output=array('output'=>'true');
 			}else{
 				$output=array('output'=>'false');
 			}
@@ -228,7 +230,9 @@ Class Landclear extends CI_Controller {
 		$data['tahun'] = $this->input->post('tahun');
 		$result =  $this->landclear_model->MasterBlokDel($data);
 		if ($result){
-			$output=array('output'=>'true');	
+			// semua baris blok terhapus -> hapus juga daftar petani/pemilik blok tsb
+			$this->landclear_model->blok_petani_sync($data['site'], $data['blok'], '');
+			$output=array('output'=>'true');
 		}else{
 			$output=array('output'=>'false');
 		}
@@ -2547,6 +2551,85 @@ public function cetak_dpl(){
 		$data = $this->landclear_model->model_drop_dana_detail_pp($data);
 		$output=array('data'=>$data);
 		echo json_encode($output);
+	}
+
+	// =====================================================================
+	// PETANI / PEMILIK PER BLOK (dipanggil AJAX dari Master Blok)
+	// =====================================================================
+
+	public function blok_petani_counts(){
+		if (!$this->_bp_guard()) return;
+		$kode_pt = trim((string) $this->input->post('kode_pt'));
+		if (!$this->landclear_model->bp_can_pt($kode_pt)) {
+			return $this->_bp_json(array('ok' => false, 'message' => 'Anda tidak memiliki akses ke PT ini.'), 403);
+		}
+		$this->_bp_json(array('ok' => true, 'data' => $this->landclear_model->blok_petani_counts($kode_pt)));
+	}
+
+	public function blok_petani_list(){
+		if (!$this->_bp_guard()) return;
+		$kode_pt = trim((string) $this->input->post('kode_pt'));
+		$kode_blok = trim((string) $this->input->post('kode_blok'));
+		if (!$this->landclear_model->bp_can_pt($kode_pt)) {
+			return $this->_bp_json(array('ok' => false, 'message' => 'Anda tidak memiliki akses ke PT ini.'), 403);
+		}
+		$this->_bp_json(array(
+			'ok' => true,
+			'blok_ada' => $this->landclear_model->blok_exists($kode_pt, $kode_blok),
+			'data' => $this->landclear_model->blok_petani_list($kode_pt, $kode_blok),
+		));
+	}
+
+	public function blok_petani_search(){
+		if (!$this->_bp_guard()) return;
+		$this->_bp_json(array('ok' => true, 'data' => $this->landclear_model->blok_petani_search($this->input->post('q'))));
+	}
+
+	public function blok_petani_add(){
+		if (!$this->_bp_guard()) return;
+		$login = $this->session->userdata('logged_in');
+		$err = $this->landclear_model->blok_petani_add(
+			$this->input->post('kode_pt'),
+			$this->input->post('kode_blok'),
+			$this->input->post('no_npk'),
+			$this->input->post('keterangan'),
+			isset($login['npk']) ? trim($login['npk']) : ''
+		);
+		if ($err !== '') return $this->_bp_json(array('ok' => false, 'message' => $err), 400);
+		$this->_bp_json(array('ok' => true));
+	}
+
+	public function blok_petani_delete(){
+		if (!$this->_bp_guard()) return;
+		$ok = $this->landclear_model->blok_petani_delete(
+			$this->input->post('kode_pt'), $this->input->post('kode_blok'), $this->input->post('no_npk')
+		);
+		$this->_bp_json($ok ? array('ok' => true) : array('ok' => false, 'message' => 'Data tidak ditemukan atau tidak boleh dihapus.'), $ok ? 200 : 400);
+	}
+
+	/** Hanya admin atau user dengan hak menu Master Blok (is_grl_set5), dan hanya lewat POST. */
+	private function _bp_guard(){
+		if ($this->input->server('REQUEST_METHOD') !== 'POST') {
+			$this->_bp_json(array('ok' => false, 'message' => 'Metode tidak diizinkan.'), 405);
+			return false;
+		}
+		$login = $this->session->userdata('logged_in');
+		$ok = false;
+		if (!empty($login['iduser'])) {
+			$row = $this->db->query("SELECT is_admin, is_grl_set5 FROM hak_akses WHERE user_id = ? LIMIT 1", array((int) $login['iduser']))->row();
+			$ok = $row && ($row->is_admin === 't' || $row->is_grl_set5 === 't');
+		}
+		if (!$ok) {
+			$this->_bp_json(array('ok' => false, 'message' => 'Anda tidak memiliki hak akses Master Blok.'), 403);
+			return false;
+		}
+		return true;
+	}
+
+	private function _bp_json($data, $status = 200){
+		set_status_header($status);
+		header('Content-Type: application/json');
+		echo json_encode($data);
 	}
 
 } 

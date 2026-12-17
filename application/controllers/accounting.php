@@ -33,7 +33,7 @@ Class Accounting extends CI_Controller {
 		$param['site'] = $this->input->post('site');
 		$param['ispabrik'] = $this->input->post('ispabrik');
 
-		$result = $this->accounting_model->fetch_site_data($param);	
+		$result = $this->accounting_model->fetch_site_popup($param);	
 		$output=array('data'=>$result);
 		echo json_encode($output);
 	}

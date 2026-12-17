@@ -117,6 +117,11 @@ $print ="";
                 <td colspan="3"  height=7 valign=middle size=9 style=bold > <b>Mandor / Kel : &nbsp;&nbsp;&nbsp;('. $mandorH->no_npk.')&nbsp;&nbsp;&nbsp; '.$mandorH->nama.'</b></td>
             </tr>        
             ';
+        if (trim($mandorH->npk_kerani) != ''){
+            $html .= '<tr>
+                <td colspan="3"  height=7 valign=middle size=9 style=bold > <b>Kerani Panen : &nbsp;&nbsp;&nbsp;('. $mandorH->npk_kerani.')&nbsp;&nbsp;&nbsp; '.$mandorH->nama_kerani.'</b></td>
+            </tr>';
+        }
         $i=1;
 
         foreach($detail as $dt){

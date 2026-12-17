@@ -17,11 +17,8 @@
                     <div class="row">
                         <select id='field' name="field[]" multiple='multiple'>
                             <?php
-                            $qry_field = $this->db->query("select column_name as field
-                                                            from information_schema.columns 
-                                                            where table_name = 'vw_master_biodata';");
-                            foreach ($qry_field->result() as $row_field) {
-                                echo '<option value="' . $row_field->field . '">' . $row_field->field . '</option>';
+                            foreach ($this->laporan_payroll_model->kolom_laporan_biodata() as $kunci => $k) {
+                                echo '<option value="' . $kunci . '">' . $k[0] . '</option>';
                             }
                             ?>
                         </select>
@@ -54,9 +51,18 @@
                                     </button>
                                 </span>
                             </div>
-                        </table>
                     </div>
                 </div> 
+                <div class="col-xs-8 col-sm-4 col-md-4 col-lg-2">
+                    <div class="form-group">
+                        <label for="status_biodata">Status Biodata</label>
+                        <select class="form-control" id="status_biodata" name="status_biodata">
+                            <option value="">Semua</option>
+                            <option value="KARYAWAN">Karyawan</option>
+                            <option value="PETANI">Petani</option>
+                        </select>
+                    </div>
+                </div>
             </div>
             <div class="row">
                 <div class="col-xs-12 col-sm-10 col-md-5 col-lg-5">
@@ -440,22 +446,15 @@
             <div class="separator">&nbsp;</div>
             <div class="separator">&nbsp;</div>
             <div class="row">
-                 <div class="col-xs-11 col-sm-6 col-md-4 col-lg-3" >
-                    <button type="submit" class="btn btn-primary btn-sm" name="aksi" value='1'><p class="fa fa-file-text" style="margin:0 0 0px;" title="Cetak ke layar master biodata" ></p></button>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-                    <button type="submit" class="btn btn-primary btn-sm" name="aksi" value='2'><p class="fa fa-file-text" style="margin:0 0 0px;" title="Cetak ke layar master biodata + foto"></p></button>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-                    <button type="submit" class="btn btn-primary btn-sm" name="aksi" value='3'><p class="fa fa-file-text" style="margin:0 0 0px;" title="Cetak ke layar ID Card"></p></button>
-                 </div>
-                <div class="col-xs-1 col-sm-2 col-md-2 col-lg-2" >
-                    <button id="submit" type="submit" class="btn btn-success"  name="aksi" value="4" style="">Export ke Excel</button>
-                </div>
-                <div class="col-xs-1 col-sm-4 col-md-4 col-lg-2" >
-                    <button id="submit" type="submit" class="btn btn-success"  name="aksi" value="5" style="">People Profile</button>
-                </div>
-                <div class="col-xs-1 col-sm-4 col-md-4 col-lg-2" >
-                    <button id="submit" type="submit" class="btn btn-success"  name="aksi" value="6" style="">biodata</button>
-                </div>
-                <div class="col-xs-1 col-sm-4 col-md-4 col-lg-2" >
-                    <button id="btn-mod-field" type="button" class="btn btn-warning" style="">Pilih Field</button>
+                <div class="col-xs-12">
+                    <button type="submit" class="btn btn-success" name="aksi" value="7"><i class="fa fa-table"></i> Tampilkan Laporan</button>
+                    <button id="btn-mod-field" type="button" class="btn btn-default"><i class="fa fa-columns"></i> Pilih Field</button>
+                    <button type="submit" class="btn btn-default" name="aksi" value="1"><i class="fa fa-file-pdf-o"></i> Daftar PDF</button>
+                    <button type="submit" class="btn btn-default" name="aksi" value="2"><i class="fa fa-picture-o"></i> PDF + Foto</button>
+                    <button type="submit" class="btn btn-default" name="aksi" value="3"><i class="fa fa-credit-card"></i> ID Card</button>
+                    <button type="submit" class="btn btn-default" name="aksi" value="6"><i class="fa fa-user"></i> Biodata Lengkap</button>
+                    <button type="submit" class="btn btn-default" name="aksi" value="5"><i class="fa fa-users"></i> People Profile</button>
+                    <button type="submit" class="btn btn-default" name="aksi" value="4"><i class="fa fa-file-excel-o"></i> Export ke Excel</button>
                 </div>
             </div>
 

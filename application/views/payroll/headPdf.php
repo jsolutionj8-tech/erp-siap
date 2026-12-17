@@ -1,11 +1,7 @@
 <?php 
-	if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
-	    $logo = 'C:\xampp\htdocs\SIAP\img\logoheader.jpg';
-	    $nopic = 'C:\xampp\htdocs\SIAP\img\nopic.png';
-	} else {
-	    $logo = '/var/www/html/SIAP/img/logoheader.jpg';
-	    $nopic = '/var/www/html/SIAP/img/nopic.png';
-	}
+	// Logo cetakan PDF (sama dengan system/libraries/fpdf.php)
+	$logo  = FCPATH . 'img/erp-siap-icon.png';
+	$nopic = FCPATH . 'img/nopic.png';
 ;?>
 <style>
     @page { margin: 100px 20px; }

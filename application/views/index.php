@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="<?php echo base_url(); ?>img/erp-siap-favicon.png">
   <title>Masuk · ERP-SIAP WEB — Sistem Informasi Aplikasi Perkebunan</title>
   <link href="<?php echo base_url(); ?>vendors/font-awesome/css/font-awesome.min.css" rel="stylesheet">
-  <link href="<?php echo base_url(); ?>css/siap-theme.css?v=3" rel="stylesheet">
+  <link href="<?php echo base_url(); ?>css/siap-theme.css?v=4" rel="stylesheet">
 </head>
 
 <body class="siap-standalone">

@@ -142,7 +142,7 @@ Class Payroll_model extends CI_Model {
         }
 
 
-        $query = $this->db->query("select a.no_npk,a.nama,a.bagian ,a.kode_pt,
+        $query = $this->db->query("select a.no_npk,a.nama,a.bagian ,a.kode_pt,a.status_biodata,
                                   (select nama_organisasi from payroll.master_kelompok_organisasi e where a.bagian=e.kode_organisasi and e.kelompok_organisasi='6') as nama_jabatan
                                   from payroll.master_biodata a ".$where." ORDER BY a.insert_date DESC, a.no_npk limit ".$limit." offset ".$offset   );
 
@@ -360,7 +360,11 @@ Class Payroll_model extends CI_Model {
         '".$data[60]."', '".$data[61]."','".$data[62]."','".$data[63]."',".$data[64].",'".$data[65]."',".$data[66].",'".$data[67]."'
         ,'".$data[68]."',".$data[69].",".$data[70].",".$data[71].",".$data[72].",".$data[73].",".$data[74].",".$data[75].",".$data[76]."
         ,".$data[77].",".$data[78].",'".$data[79]."',".$data[80].",'".$data[81]."','".$data[82]."','".$data[83]."'
-        ,'".$data[84]."',".$data[85].",".$data[86].",".$data[87].",".$data[88].",'',now(),'".$data[89]."','".$data[95]."','".$data[96]."',".$data[99].",".$data[98].",'".$data[97]."','2','".$data[100]."')");     
+        ,'".$data[84]."',".$data[85].",".$data[86].",".$data[87].",".$data[88].",'',now(),'".$data[89]."','".$data[95]."','".$data[96]."',".$data[99].",".$data[98].",'".$data[97]."','2','".$data[100]."')");
+
+        if ($query && isset($data[101])) {
+          $this->set_status_biodata($data[1], $data[2], $data[101]);
+        }
 
         //refresh store cache
         $param['kode_pt'] = $data[1];
@@ -377,6 +381,23 @@ Class Payroll_model extends CI_Model {
         }else{
           return false;
         }
+    }
+
+    /** Status biodata yang diizinkan (kolom payroll.master_biodata.status_biodata). */
+    public static function status_biodata_list(){
+      return array('KARYAWAN' => 'Karyawan', 'PETANI' => 'Petani');
+    }
+
+    /** Simpan status biodata (KARYAWAN / PETANI); nilai lain dianggap KARYAWAN. */
+    public function set_status_biodata($kode_pt, $no_npk, $status){
+      $status = strtoupper(trim((string) $status));
+      if (!array_key_exists($status, self::status_biodata_list())) {
+        $status = 'KARYAWAN';
+      }
+      return $this->db->query(
+        "UPDATE payroll.master_biodata SET status_biodata = ? WHERE no_npk = ? AND kode_pt = ?",
+        array($status, (string) $no_npk, (string) $kode_pt)
+      );
     }
 
     public function modelSiteDetail($id,$dept_id){
@@ -1525,6 +1546,10 @@ Class Payroll_model extends CI_Model {
         ,kode_bagian ='".$data[84]."',tgl_direktorat =".$data[85].",tgl_divisi =".$data[86].",tgl_dept =".$data[87]."
         ,dept ='".$data[89]."',fakultas ='".$data[95]."', gol_darah='".$data[96]."', agama ='".$data[97]."', t_jp_prs='".$data[98]."', p_jp_prs='".$data[99]."', p_jp_kry='".$data[100]."'
         where no_npk = '".$data[2]."'");
+
+        if ($query && isset($data[101])) {
+          $this->set_status_biodata($data[1], $data[2], $data[101]);
+        }
         
          //refresh store cache
         $param['kode_pt'] = $data[1];
@@ -1540,6 +1565,33 @@ Class Payroll_model extends CI_Model {
         }
     } 
 
+    /** NPK kerani bila terdaftar di master biodata, selain itu string kosong. */
+    public function kerani_valid($npk){
+      $npk = trim($npk);
+      if ($npk == ''){
+        return '';
+      }
+      $query = $this->db->query("select 1 from payroll.master_biodata where no_npk = ? limit 1", array($npk));
+      return $query->num_rows() > 0 ? $npk : '';
+    }
+
+    /**
+     * Cari calon kerani panen di master biodata (karyawan yang belum keluar).
+     * Cakupan PT sama dengan pilihan mandor (PT terpilih beserta inti/plasma-nya), PT terpilih tampil dulu.
+     */
+    public function kerani_search($kode_pt,$q,$limit = 50){
+      $like = '%'.str_replace(array('\\','%','_'), array('\\\\','\\%','\\_'), trim($q)).'%';
+      $query = $this->db->query("select trim(no_npk) as no_npk,trim(nama) as nama,trim(kode_pt) as kode_pt
+                                 from payroll.master_biodata
+                                 where kode_pt in (?,?,?)
+                                 and (tgl_keluar is null or tgl_keluar >= current_date)
+                                 and coalesce(trim(nama),'') <> ''
+                                 and (no_npk ilike ? or nama ilike ?)
+                                 order by (kode_pt = ?) desc, trim(nama), no_npk limit ".(int)$limit,
+                                 array($kode_pt,(string)((int)$kode_pt-1),(string)((int)$kode_pt+1),$like,$like,$kode_pt));
+      return $query->result();
+    }
+
     public function kemandoranPost($data,$dataDetail){
 
       $this->db->trans_start();
@@ -1550,6 +1602,9 @@ Class Payroll_model extends CI_Model {
         $flag='2';
       }
      
+      $npk_kerani = $this->kerani_valid(isset($data[17]) ? $data[17] : '');
+      $npk_kerani = $npk_kerani == '' ? 'null' : $this->db->escape($npk_kerani);
+
       $this->db->query("delete from payroll.setup_mandor_heading where kode_pt='".$data[1]."' and npk_mandor='".$data[2]."'");
 
       // if($data[7] == '1'){
@@ -1560,10 +1615,10 @@ Class Payroll_model extends CI_Model {
       $this->db->query("insert into payroll.setup_mandor_heading
                        (kode_pt,npk_mandor,kode_dept,status_gaji,ket_mandor,
                         kode_blok,kode_activity,nama_pekerjaan,insert_date,
-                        user_insert,edit_date,user_edit,flag,lokasi,tm,bulan_tanam,tahun_tanam,periode_panen,jenis_pekerjaan) values ('".$data[1]."','".$data[2]."',
+                        user_insert,edit_date,user_edit,flag,lokasi,tm,bulan_tanam,tahun_tanam,periode_panen,jenis_pekerjaan,npk_kerani) values ('".$data[1]."','".$data[2]."',
                         '".$data[3]."','".$data[7]."','".$data[4]."','".$data[8]."','".$data[5]."'
                         ,'".$data[6]."',now(),'".$this->session->userdata['logged_in']['npk']."'
-                        ,now(),'','".$flag."','".$data[11]."','".$data[12]."','".$data[13]."','".$data[14]."',".$data[15].",'".$data[16]."') ");
+                        ,now(),'','".$flag."','".$data[11]."','".$data[12]."','".$data[13]."','".$data[14]."',".$data[15].",'".$data[16]."',".$npk_kerani.") ");
      
        
       if ($data[10] >= 0){ // per baris  
@@ -1659,7 +1714,9 @@ Class Payroll_model extends CI_Model {
         $query = $this->db->query("select a.flag as flagheading,a.kode_pt as site ,a.npk_mandor as mandor ,
                 a.ket_mandor,a.kode_activity,a.kode_blok,a.kode_dept as dept,a.status_gaji as status,a.jenis_pekerjaan,
                 b.*,c.*,d.nama_activity,e.nama_lokasi,a.kode_dept as dept_mandor,a.nama_pekerjaan,a.tm,a.bulan_tanam,a.tahun_tanam,
-                to_char(a.periode_panen,'DD/MM/YYYY') as periode_panen,a.lokasi as lokasi_setup from payroll.setup_mandor_heading a
+                to_char(a.periode_panen,'DD/MM/YYYY') as periode_panen,a.lokasi as lokasi_setup,
+                trim(a.npk_kerani) as npk_kerani,(select trim(k.nama) from payroll.master_biodata k where k.no_npk=a.npk_kerani limit 1) as nama_kerani
+                from payroll.setup_mandor_heading a
                 left join accounting.tperusahaan b on a.kode_pt=b.kode_pt
                 left join payroll.master_biodata c on a.npk_mandor = c.no_npk  and (a.kode_pt=c.kode_pt or c.kode_pt = '".$inti."' or c.kode_pt = '".$plasma."')
                 left join accounting.setup_kode_activity d on a.kode_activity = d.kode_activity
@@ -3090,8 +3147,7 @@ Class Payroll_model extends CI_Model {
       }
 
       if ($name != '-') {
-        $name = str_replace("%20", " ", $name);
-        $where .= " and nama_pekerjaan = '".$name."'";
+        $where .= " and nama_pekerjaan = ".$this->db->escape($name);
       }
 
       $query = $this->db->query("SELECT kode_blok FROM payroll.transaksi_aktifitas_detail where 1=1 ".$where." GROUP BY kode_blok");
@@ -12993,6 +13049,191 @@ Class Payroll_model extends CI_Model {
 
   } 
 
+  // ---- Daftar kemandoran (payroll/kemandoran) ----
+  // Hak lihat sama dengan fetch_dataKemandoran: PT dibatasi bila bukan admin.
+  private function where_daftar_mandor($f, &$arg) {
+    $w = " WHERE 1=1";
+    if ($this->session->userdata['session_hak']['is_admin'] != 't') {
+      $w .= " AND a.kode_pt IN (" . implode(',', $this->session->userdata['session_hak_pt']) . ")";
+    }
+    if (!empty($f['gaji']))   { $w .= " AND a.status_gaji = ?"; $arg[] = $f['gaji']; }
+    if (!empty($f['pt']))     { $w .= " AND a.kode_pt = ?"; $arg[] = $f['pt']; }
+    if (!empty($f['dept']))   { $w .= " AND a.kode_dept = ?"; $arg[] = $f['dept']; }
+    if (!empty($f['cari'])) {
+      $w .= " AND (a.npk_mandor ILIKE ? OR c.nama ILIKE ? OR a.ket_mandor ILIKE ? OR k.nama ILIKE ? OR a.npk_kerani ILIKE ?)";
+      $q = '%' . $f['cari'] . '%';
+      array_push($arg, $q, $q, $q, $q, $q);
+    }
+    return $w;
+  }
+
+  private function dari_daftar_mandor() {
+    return " FROM payroll.setup_mandor_heading a
+      JOIN accounting.tperusahaan b ON a.kode_pt = b.kode_pt
+      JOIN payroll.master_biodata c ON a.npk_mandor = c.no_npk
+      LEFT JOIN payroll.master_biodata k ON a.npk_kerani = k.no_npk
+      LEFT JOIN (SELECT kode_pt, npk_mandor, count(*) AS anggota FROM payroll.setup_mandor_detail GROUP BY 1, 2) d
+        ON d.kode_pt = a.kode_pt AND d.npk_mandor = a.npk_mandor";
+  }
+
+  public function daftar_mandor($f, $limit, $offset) {
+    $arg = array();
+    $w = $this->where_daftar_mandor($f, $arg);
+    $urut = array('nama' => 'c.nama', 'anggota' => 'coalesce(d.anggota,0) DESC, c.nama', 'pt' => 'a.kode_pt, c.nama');
+    $urut = isset($urut[$f['urut']]) ? $urut[$f['urut']] : 'a.insert_date DESC NULLS LAST, c.nama';
+    $arg[] = (int) $limit;
+    $arg[] = (int) $offset;
+    return $this->db->query("SELECT trim(a.kode_pt) AS kode_pt, trim(b.nama_pt) AS nama_pt, trim(a.npk_mandor) AS npk_mandor,
+        trim(c.nama) AS nama_mandor, trim(a.status_gaji) AS status_gaji, trim(a.kode_dept) AS kode_dept,
+        (SELECT trim(nama_lokasi) FROM setup_lokasi l WHERE l.kode_lokasi = a.kode_dept LIMIT 1) AS nama_dept,
+        trim(a.ket_mandor) AS ket_mandor, trim(a.npk_kerani) AS npk_kerani, trim(k.nama) AS nama_kerani,
+        coalesce(d.anggota, 0) AS anggota, to_char(coalesce(a.edit_date, a.insert_date),'DD/MM/YYYY') AS diubah
+      " . $this->dari_daftar_mandor() . " $w ORDER BY $urut LIMIT ? OFFSET ?", $arg)->result();
+  }
+
+  public function ringkas_daftar_mandor($f) {
+    $arg = array();
+    $w = $this->where_daftar_mandor($f, $arg);
+    return $this->db->query("SELECT count(*) AS jumlah, coalesce(sum(d.anggota),0) AS anggota,
+        count(*) FILTER (WHERE coalesce(d.anggota,0) = 0) AS kosong,
+        count(*) FILTER (WHERE coalesce(trim(a.npk_kerani),'') = '') AS tanpa_kerani
+      " . $this->dari_daftar_mandor() . " $w", $arg)->row();
+  }
+
+  public function pilihan_daftar_mandor() {
+    $arg = array();
+    $w = $this->where_daftar_mandor(array(), $arg);
+    $pt = $this->db->query("SELECT DISTINCT trim(a.kode_pt) AS kode, trim(b.nama_pt) AS nama
+      FROM payroll.setup_mandor_heading a JOIN accounting.tperusahaan b ON a.kode_pt = b.kode_pt $w ORDER BY 1", $arg)->result();
+    $dept = $this->db->query("SELECT trim(kode_lokasi) AS kode, trim(nama_lokasi) AS nama FROM setup_lokasi ORDER BY 1")->result();
+    return array('pt' => $pt, 'dept' => $dept);
+  }
+
+
+  // ---- Daftar master biodata (payroll/biodata) ----
+  // Hak lihat sama dengan fetch_data: status gaji sesuai hak payroll, PT dibatasi bila bukan admin.
+  private function where_daftar_bio($f, &$arg) {
+    $hak = $this->session->userdata('session_hak');
+    $akt = isset($hak['is_pay_aktivitas']) ? $hak['is_pay_aktivitas'] : '';
+    $bul = isset($hak['is_pay_bulanan']) ? $hak['is_pay_bulanan'] : '';
+    if ($akt == 't' && $bul == 't')      $gaji = "'2','1',''";
+    else if ($akt == 't' && $bul == 'f') $gaji = "'2',''";
+    else if ($bul == 't' && $akt == 'f') $gaji = "'1',''";
+    else                                 $gaji = "'2',''";
+    $w = " WHERE a.status_gaji IN ($gaji)";
+    if ($hak['is_admin'] != 't') {
+      $w .= " AND a.kode_pt IN (" . implode(',', $this->session->userdata['session_hak_pt']) . ")";
+    }
+    if (!empty($f['pt']))      { $w .= " AND a.kode_pt = ?"; $arg[] = $f['pt']; }
+    if (!empty($f['jenis']))   { $w .= " AND coalesce(a.status_biodata,'KARYAWAN') = ?"; $arg[] = $f['jenis']; }
+    if (!empty($f['gaji']))    { $w .= " AND a.status_gaji = ?"; $arg[] = $f['gaji']; }
+    if (!empty($f['status']))  { $w .= " AND a.status_karyawan = ?"; $arg[] = $f['status']; }
+    if ($f['aktif'] == 'aktif')  $w .= " AND (a.tgl_keluar IS NULL OR a.tgl_keluar > now())";
+    if ($f['aktif'] == 'keluar') $w .= " AND a.tgl_keluar <= now()";
+    if (!empty($f['cari'])) {
+      $w .= " AND (a.no_npk ILIKE ? OR a.nama ILIKE ? OR a.no_ktp ILIKE ?)";
+      $q = '%' . $f['cari'] . '%';
+      array_push($arg, $q, $q, $q);
+    }
+    return $w;
+  }
+
+  public function daftar_bio($f, $limit, $offset) {
+    $arg = array();
+    $w = $this->where_daftar_bio($f, $arg);
+    $urut = array('nama' => 'a.nama, a.no_npk', 'npk' => 'a.no_npk', 'masuk' => 'a.tgl_masuk DESC NULLS LAST, a.no_npk');
+    $urut = isset($urut[$f['urut']]) ? $urut[$f['urut']] : 'a.insert_date DESC NULLS LAST, a.no_npk';
+    $arg[] = (int) $limit;
+    $arg[] = (int) $offset;
+    return $this->db->query("SELECT trim(a.no_npk) AS no_npk, trim(a.nama) AS nama, trim(a.kode_pt) AS kode_pt, trim(c.nama_pt) AS nama_pt,
+        coalesce(trim(a.status_biodata),'KARYAWAN') AS status_biodata, a.status_karyawan, a.status_gaji, a.flag,
+        a.jenis_kelamin, trim(a.hp) AS hp, to_char(a.tgl_masuk,'DD/MM/YYYY') AS tgl_masuk,
+        to_char(a.tgl_keluar,'DD/MM/YYYY') AS tgl_keluar, (a.tgl_keluar IS NOT NULL AND a.tgl_keluar <= now()) AS keluar,
+        (a.foto IS NOT NULL AND length(a.foto) > 30) AS ada_foto,
+        (SELECT trim(nama_organisasi) FROM payroll.master_kelompok_organisasi e
+          WHERE a.bagian = e.kode_organisasi AND e.kelompok_organisasi = '6' LIMIT 1) AS nama_jabatan
+      FROM payroll.master_biodata a
+      LEFT JOIN accounting.tperusahaan c ON a.kode_pt = c.kode_pt
+      $w ORDER BY $urut LIMIT ? OFFSET ?", $arg)->result();
+  }
+
+  public function ringkas_daftar_bio($f) {
+    $arg = array();
+    $w = $this->where_daftar_bio($f, $arg);
+    return $this->db->query("SELECT count(*) AS jumlah,
+        count(*) FILTER (WHERE a.tgl_keluar IS NULL OR a.tgl_keluar > now()) AS aktif,
+        count(*) FILTER (WHERE coalesce(a.status_biodata,'KARYAWAN') = 'KARYAWAN') AS karyawan,
+        count(*) FILTER (WHERE a.status_biodata = 'PETANI') AS petani
+      FROM payroll.master_biodata a $w", $arg)->row();
+  }
+
+  public function pt_daftar_bio() {
+    $arg = array();
+    $w = $this->where_daftar_bio(array('aktif' => ''), $arg);
+    return $this->db->query("SELECT x.kode_pt, trim(c.nama_pt) AS nama_pt FROM
+        (SELECT DISTINCT trim(a.kode_pt) AS kode_pt FROM payroll.master_biodata a $w) x
+      LEFT JOIN accounting.tperusahaan c ON x.kode_pt = trim(c.kode_pt) ORDER BY x.kode_pt", $arg)->result();
+  }
+
+  // ---- Daftar transaksi aktivitas harian (payroll/detail_transaksi_harian) ----
+  // Hak lihat sama dengan list_transaksi_harian: admin per PT, selain itu hanya transaksi yang ia input.
+  private function where_daftar_harian($f, &$arg) {
+    $w = " WHERE a.status_gaji = '2' AND a.status_closing != '2'";
+    if ($this->session->userdata('is_admin') == 't') {
+      $w .= " AND a.kode_pt IN (" . implode(',', $this->session->userdata['session_hak_pt']) . ")";
+    } else {
+      $w .= " AND a.id_posting = ?";
+      $arg[] = $this->session->userdata['logged_in']['npk'];
+    }
+    if (!empty($f['pt']))     { $w .= " AND a.kode_pt = ?"; $arg[] = $f['pt']; }
+    if (!empty($f['dari']))   { $w .= " AND a.tgl_register >= ?"; $arg[] = $f['dari']; }
+    if (!empty($f['sampai'])) { $w .= " AND a.tgl_register < (?::date + 1)"; $arg[] = $f['sampai']; }
+    if (!empty($f['status'])) { $w .= " AND a.flag = ?"; $arg[] = $f['status']; }
+    if (!empty($f['cari'])) {
+      $w .= " AND (a.npk_mandor ILIKE ? OR b.nama ILIKE ? OR a.no_transaksi ILIKE ?)";
+      $q = '%' . $f['cari'] . '%';
+      array_push($arg, $q, $q, $q);
+    }
+    return $w;
+  }
+
+  public function daftar_harian($f, $limit, $offset) {
+    $arg = array();
+    $w = $this->where_daftar_harian($f, $arg);
+    $urut = ($f['urut'] == 'tanggal') ? 'a.tgl_register DESC, a.insert_date DESC' : 'a.insert_date DESC';
+    $arg[] = (int) $limit;
+    $arg[] = (int) $offset;
+    return $this->db->query("SELECT a.kode_pt, trim(c.nama_pt) AS nama_pt, a.npk_mandor, trim(b.nama) AS nama_mandor,
+        to_char(a.tgl_register,'DD/MM/YYYY') AS tgl, extract(isodow from a.tgl_register)::int AS hari,
+        trim(l.nama_lokasi) AS nama_dept, a.total, a.flag, to_char(a.insert_date,'DD/MM/YYYY HH24:MI') AS diinput,
+        (SELECT count(*) FROM payroll.transaksi_aktifitas_detail d
+          WHERE d.kode_pt = a.kode_pt AND d.npk_mandor = a.npk_mandor AND d.tgl_register = a.tgl_register) AS anggota
+      FROM payroll.transaksi_aktifitas_heading a
+      LEFT JOIN payroll.master_biodata b ON a.npk_mandor = b.no_npk
+      LEFT JOIN accounting.tperusahaan c ON a.kode_pt = c.kode_pt
+      LEFT JOIN setup_lokasi l ON a.kode_dept = l.kode_lokasi
+      $w ORDER BY $urut LIMIT ? OFFSET ?", $arg)->result();
+  }
+
+  public function ringkas_daftar_harian($f) {
+    $arg = array();
+    $w = $this->where_daftar_harian($f, $arg);
+    return $this->db->query("SELECT count(*) AS jumlah, coalesce(sum(a.total),0) AS total,
+        count(distinct a.npk_mandor) AS mandor,
+        sum(CASE WHEN a.flag = '1' THEN 1 ELSE 0 END) AS draft
+      FROM payroll.transaksi_aktifitas_heading a
+      LEFT JOIN payroll.master_biodata b ON a.npk_mandor = b.no_npk
+      $w", $arg)->row();
+  }
+
+  public function pt_daftar_harian() {
+    $arg = array();
+    $w = $this->where_daftar_harian(array(), $arg);
+    return $this->db->query("SELECT x.kode_pt, trim(c.nama_pt) AS nama_pt FROM
+        (SELECT DISTINCT a.kode_pt FROM payroll.transaksi_aktifitas_heading a $w) x
+      LEFT JOIN accounting.tperusahaan c ON x.kode_pt = c.kode_pt ORDER BY x.kode_pt", $arg)->result();
+  }
+
   public function list_kemandoran($param){
     $where = "";
     $where2 = "";
@@ -13631,8 +13872,6 @@ $harganya = $this->tool_model->getAmount($data['harga'][$i]);
   }
 
   public function harian_detail($param){
-    $inti = (int)$param['kode_pt']-1;
-    $plasma = (int)$param['kode_pt']+1;
     $query = $this->db->query("SELECT a.*,b.nama,c.nilai_hk as hk_asli,
                                 to_char(jam_masuk,'HH24:MI') as jam_masuk,
                                 to_char(jam_keluar,'HH24:MI') as jam_keluar,to_char(a.periode_panen,'DD/MM/YYYY') as periode_panen,
@@ -13640,7 +13879,7 @@ $harganya = $this->tool_model->getAmount($data['harga'][$i]);
                                 coalesce(to_char(a.jam_akhir,'HH24:MI'),'00:00') as jam_akhir,
                                 coalesce(to_char(a.tot_jam,'HH24:MI'),'00:00') as tot_jam
                                 FROM payroll.transaksi_aktifitas_detail a
-                                LEFT JOIN payroll.master_biodata b ON a.no_npk = b.no_npk and (b.kode_pt = '".$param['kode_pt']."' or b.kode_pt = '".$inti."' or b.kode_pt = '".$plasma."') 
+                                LEFT JOIN payroll.master_biodata b ON a.no_npk = b.no_npk
                                 LEFT JOIN payroll.master_kelompok_pekerjaan c ON a.kode_pt = c.kode_pt AND a.kode_activity = c.kode_activity
                                 WHERE a.kode_pt = ?
                                 AND a.npk_mandor = ?
@@ -15529,13 +15768,16 @@ $harganya = $this->tool_model->getAmount($data['harga'][$i]);
             $where .="a.status_karyawan = '".$data['status_karyawan']."'";
           
       }
+      if (isset($data['status_biodata']) && array_key_exists((string)$data['status_biodata'], self::status_biodata_list())){
+        $where .= " and coalesce(a.status_biodata,'KARYAWAN') = '".$data['status_biodata']."'";
+      }
       if ($data['telpon'] != ""){
           if(strlen($where) > 0){
             $where .= " and ";
           }else{
             $where .= " where ";
           }
-            $where .="a.telpon = '".$data['telpon']."' or hp ='".$data['telpon']."'";
+            $where .="(a.telpon = '".$data['telpon']."' or a.hp ='".$data['telpon']."')";
           
       }
       if ($data['status_foto'] != ""){

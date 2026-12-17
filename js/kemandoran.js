@@ -339,3 +339,57 @@ $(document).ready(function() {
     });
 
 });
+
+// Kerani panen: dipilih dari master biodata
+$(document).ready(function() {
+    if (!$('#input-kerani-id').length) { return; }
+    var MAKS = 50, timer = null, urut = 0, siteKerani = $('#input-site-id').val();
+
+    function cariKerani() {
+        var no = ++urut;
+        $('#kerani-info').text('Mencari...');
+        $.ajax({
+            url: $('#urlKerani').val(), type: 'POST', dataType: 'json',
+            data: { kode_pt: $('#input-site-id').val(), q: $('#kerani-search').val() },
+            success: function(out) {
+                if (no !== urut) { return; }
+                var body = $('#kerani-body').empty();
+                $.each(out.data, function(i, row) {
+                    $('<tr>').attr({ 'data-npk': row.no_npk, 'data-nama': row.nama })
+                        .append($('<td>').text(row.no_npk), $('<td>').text(row.nama), $('<td>').text(row.kode_pt))
+                        .appendTo(body);
+                });
+                $('#kerani-info').text(out.data.length === 0 ? 'Data tidak ditemukan.'
+                    : (out.data.length >= MAKS ? 'Menampilkan ' + MAKS + ' data pertama, ketik NPK atau nama untuk mempersempit.' : ''));
+            },
+            error: function() {
+                if (no === urut) { $('#kerani-body').empty(); $('#kerani-info').text('Gagal mengambil data, coba lagi.'); }
+            }
+        });
+    }
+    function kosongkan() { $('#input-kerani-id, #input-kerani-name').val(''); }
+
+    $('#kerani-modal').appendTo('body').on('shown.bs.modal', function() { $('#kerani-search').focus(); });
+    $('#input-kerani-id, #btn-kerani').click(function() {
+        if ($.trim($('#input-site-id').val()) === '') { jAlert('PT / SITE belum diisi!', 'Warning'); return; }
+        $('#kerani-search').val('');
+        $('#kerani-body').empty();
+        $('#kerani-modal').modal('show');
+        cariKerani();
+    });
+    $('#kerani-search').on('input', function() { clearTimeout(timer); timer = setTimeout(cariKerani, 300); });
+    $('#kerani-body').on('click', 'tr', function() {
+        $('#input-kerani-id').val($(this).attr('data-npk'));
+        $('#input-kerani-name').val($(this).attr('data-nama'));
+        $('#kerani-modal').modal('hide');
+    });
+    $('#btn-kerani-clear').click(kosongkan);
+
+    // PT diganti: kerani lama tidak berlaku lagi
+    $(document).on('click', '#global-sel-id tr', function() {
+        setTimeout(function() {
+            var site = $('#input-site-id').val();
+            if (site !== siteKerani) { siteKerani = site; kosongkan(); }
+        }, 0);
+    });
+});

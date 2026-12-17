@@ -48,6 +48,8 @@ $print ="";
             break;
         }
 
+        $sts_biodata = (isset($row->status_biodata) && trim($row->status_biodata) === 'PETANI') ? 'Petani' : 'Karyawan';
+
         if ($row->lokasi == "1"){$lokasi =  "HO";}else{$lokasi = "Site";}
         
         $date = new DateTime($row->awal_kontrak);
@@ -180,7 +182,14 @@ $print ="";
             </tr>
    
             <tr>
-                 <td><b>Status karyawan</b></td>  
+                 <td><b>Status Biodata</b></td>
+                 <td colspan="2" border=0010>:
+                     '.$sts_biodata.'
+                </td>
+            </tr>
+
+            <tr>
+                 <td><b>Status karyawan</b></td>
                  <td colspan="2" border=0010>: 
                      '.$sts_karyawan.'
                 </td>

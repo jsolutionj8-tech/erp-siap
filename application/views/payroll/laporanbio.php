@@ -1,195 +1,189 @@
 <?php
-//require_once(basu_url()'lib/pdf2.inc.php');
-##INIT PARAM
-ini_set('memory_limit', '-1');
-if ($export == 'excel'){
-    header("Content-type: application/vnd-ms-excel");
-    header("Content-Disposition: attachment; filename=Laporan biodata.xls");
-}else{
-    global $txt;
-    $print ="";
-        ##PARAM VALIDATION
+/**
+ * Daftar Master Biodata (PDF, landscape).
+ * Dikelompokkan per PT lalu departemen, satu baris per orang.
+ * Data: $result, $filter, $dicetak_oleh (lihat payroll->_laporan_master_biodata).
+ */
+class PDFDaftarBiodata extends PDF
+{
+	// judul, lebar (mm), perataan
+	var $kol = array(
+		array('No', 9, 'C'), array('NPK', 20, 'C'), array('Nama', 43, 'L'), array('L/P', 9, 'C'),
+		array('Tempat, Tgl. Lahir', 38, 'L'), array('No. KTP', 28, 'C'), array('No. HP', 24, 'L'),
+		array('Jabatan', 38, 'L'), array('Lokasi', 26, 'L'), array('Status', 16, 'C'),
+		array('Tgl. Masuk', 19, 'C'), array('Ket.', 15, 'C'),
+	);
+	var $infoFilter = '';
+	var $dicetakOleh = '';
+	var $grup = '';
+	var $adaTabel = true;
 
-        $p = new PDF();
-        // Insert a dynamic image from a URL
+	function __construct($orientation = 'L', $unit = 'mm', $format = 'A4')
+	{
+		// berkas font/helvetica*.php memakai format FPDF baru, jadi lebar hurufnya didaftarkan manual
+		global $fpdf_charwidths;
+		foreach (array('' => 'helvetica', 'B' => 'helveticab') as $gaya => $berkas) {
+			include FCPATH . 'font/' . $berkas . '.php';
+			$fpdf_charwidths['helvetica' . $gaya] = $cw;
+		}
+		parent::__construct($orientation, $unit, $format);
+	}
 
-        //set header
-        $txt = '<table width="100%" align=center>
-                    <tr>
-                
-                        <td align=center  size=25 border=0>Daftar Biodata</td>
-                    <tr>
-                </table>  ';
-        //set footer
-        $txt2 = "
-            "; 
-        $p->setType("pay_rpt1.1"); 
-        $p->setFooter($txt2);   
-        $p->setHeader($txt);
-        $p->SetMargins(5,20,5,15);
-        $p->AddPage('L');
-        $p->setfont('times','',10);
-        $p->text(0,"",0,'C');
-}
-    $html = "<table width='100%'>
-                <tr repeat>
-                    <td rowspan=3 border=1111 bgcolor=#86decf valign=middle align=center width=6 size=9>No </td>
-                    <td rowspan=2 border=1 bgcolor=#86decf valign=middle align=center size=9>NPK</td>
-                    <td border=1000 bgcolor=#86decf valign=middle align=left size=9>No.KTP </td>
-                    <td rowspan=3 border=1  bgcolor=#86decf valign=middle size=9 align=left width=80>Alamat / Telepon </td>
-                    <td rowspan=3 border=1  bgcolor=#86decf size=9 valign=middle align=center>L/P </td>
-                    <td rowspan=2 border=1 bgcolor=#86decf size=9 valign=middle align=center>Golongan</td>
-                    <td rowspan=2 border=1 colspan=3 size=9 bgcolor=#86decf valign=middle align=center>Masuk </td>
-                    <td rowspan=2 border=1  colspan=3 size=9 bgcolor=#86decf valign=middle align=center>Lahir </td>
-                </tr>
-                <tr repeat>
-                    <td border=0  bgcolor=#86decf valign=middle size=9 align=left>Nama</td>
-                </tr>
-                <tr repeat>
-                    <td border=1  bgcolor=#86decf valign=middle size=9 align=center>NPK. Atasan</td>
-                    <td border=0010  bgcolor=#86decf valign=middle size=9 align=left>Jabatan/Bagian</td>
-                    <td border=1  bgcolor=#86decf valign=middle size=9 align=center>STS. Aktifitas</td>
-                    <td border=1  bgcolor=#86decf valign=middle size=9 align=center>Tanggal</td>
-                    <td border=1  bgcolor=#86decf valign=middle size=9 align=center>Tahun</td>
-                    <td border=1  bgcolor=#86decf valign=middle size=9 align=center>Bln</td>
-                    <td border=1  bgcolor=#86decf valign=middle size=9 align=center>Tanggal</td>
-                    <td border=1  bgcolor=#86decf valign=middle size=9 align=center>Tahun</td>
-                    <td border=1  bgcolor=#86decf valign=middle size=9 align=center>Bln</td>
-                </tr>
-            ";
-            $arr_lokasi = array();
-            foreach ($detailLevel as $row) {
-                $first_lokasi = $row->lokasi;
-                if(!in_array(trim($row->lokasi), $arr_lokasi)) {
-                    array_push($arr_lokasi, trim($row->lokasi));
-                    if ($row->lokasi =='1'){
-                        $lokasi = "HO";
-                    }else if ($row->lokasi =='2'){
-                        $lokasi= "SITE";
-                    }else if ($row->lokasi =='3') {
-                        $lokasi= "RO";
-                    }else{
-                        $lokasi= "";
-                    }
+	function enc($s)
+	{
+		$s = preg_replace('/\s+/', ' ', trim($s));
+		$out = @iconv('UTF-8', 'windows-1252//TRANSLIT', $s);
+		return $out === false ? $s : $out;
+	}
 
+	/** Teks dipotong supaya tidak keluar dari kolom. */
+	function muat($s, $w)
+	{
+		$s = $this->enc($s);
+		if ($this->GetStringWidth($s) <= $w - 2) return $s;
+		while ($s !== '' && $this->GetStringWidth($s . '..') > $w - 2) $s = substr($s, 0, -1);
+		return rtrim($s) . '..';
+	}
 
-                    $html .="<tr><td colspan=12 border=1 size=9 style=bold>---> ".$lokasi."</td></tr>";
-                    $arr_kode_pt = array();
-                    foreach ($detailLevel as $row2) {
-                        $second_lokasi = $row2->lokasi;
-                        $second_kodept = $row2->kode_pt;
-                        $a  = $first_lokasi==$second_lokasi;
-                        if($a){
-                            if(!in_array(trim($row2->kode_pt.$row2->lokasi), $arr_kode_pt)) {
-                                array_push($arr_kode_pt, trim($row2->kode_pt.$row2->lokasi));
-                                $html .="<tr><td colspan=12 border=1 size=9 style=bold>PT: ".$row2->kode_pt." --- > ".$row2->nama_pt."</td></tr>";
-                                $arr_dept = array();                              
-                                foreach ($detailLevel as $row3) {
-                                    $third_lokasi = $row3->lokasi;
-                                    $third_kodept = $row3->kode_pt;
-                                    $third_dept   = $row3->dept;
-                                    $a  = $first_lokasi==$third_lokasi;
-                                    $b  = $second_kodept==$third_kodept;
+	function Header()
+	{
+		$this->siapDrawLogo(6, 5, 38);
+		$this->SetTextColor(21, 77, 49);
+		$this->SetFont('helvetica', 'B', 14);
+		$this->SetXY(26, 6);
+		$this->Cell(150, 6, 'Daftar Master Biodata', 0, 0, 'L');
+		$this->SetTextColor(100, 115, 107);
+		$this->SetFont('helvetica', '', 7.5);
+		$this->SetXY(26, 12.5);
+		$this->MultiCell(190, 3.6, $this->enc($this->infoFilter), 0, 'L');
+		$this->SetXY(221, 7);
+		$this->Cell(70, 4, 'Dicetak: ' . date('d/m/Y H:i'), 0, 0, 'R');
+		$this->SetXY(221, 11);
+		$this->Cell(70, 4, $this->enc('Oleh: ' . $this->dicetakOleh), 0, 0, 'R');
+		$this->SetDrawColor(31, 107, 69);
+		$this->SetLineWidth(0.5);
+		$this->Line(6, 22, 291, 22);
+		$this->SetLineWidth(0.1);
+		$this->SetXY(6, 25);
+		if ($this->adaTabel) $this->judulKolom();
+	}
 
-                                    if ($third_dept =='1'){
-                                        $dept = "Tanaman";
-                                    }else if ($third_dept =='2'){
-                                        $dept = "Teknik";
-                                    }else if ($third_dept =='3'){
-                                        $dept = "Umum";
-                                    }else if ($third_dept =='4'){
-                                        $dept = "Pabrik";
-                                    }else if ($third_dept =='5'){
-                                        $dept = "CSR";
-                                    }else if ($third_dept =='6'){
-                                        $dept = "GIS";
-                                    }else if ($third_dept =='7'){
-                                        $dept = "SPI";
-                                    }else {
-                                        $dept = $third_dept;
-                                    }
+	function judulKolom()
+	{
+		$this->SetFillColor(31, 107, 69);
+		$this->SetTextColor(255, 255, 255);
+		$this->SetFont('helvetica', 'B', 7.5);
+		$this->SetX(6);
+		foreach ($this->kol as $k) $this->Cell($k[1], 7, $k[0], 0, 0, $k[2], 1);
+		$this->SetXY(6, $this->GetY() + 7);
+		if ($this->grup !== '') $this->barisGrup($this->grup . ' (lanjutan)');
+	}
 
-                                    if($a && $b) {
-                                        if(!in_array(trim($row3->dept.$row3->kode_pt.$row3->lokasi), $arr_dept)) {
-                                            array_push($arr_dept, trim($row3->dept.$row3->kode_pt.$row3->lokasi));
-                                            $html .="<tr><td colspan=12 border=1 size=9 style=bold>Dept: ".$dept." </td></tr>";
-                                            $j=0;
-                                            foreach ($detailLevel as $row4) {
-                                                $detailLokasi = $row4->lokasi;
-                                                $detailKodePt = $row4->kode_pt; 
-                                                $detaildept = $row4->dept;
+	function barisGrup($teks, $kanan = '')
+	{
+		$this->SetFillColor(231, 243, 236);
+		$this->SetTextColor(21, 77, 49);
+		$this->SetFont('helvetica', 'B', 7.5);
+		$this->SetX(6);
+		$this->Cell(225, 6, $this->muat($teks, 225), 0, 0, 'L', 1);
+		$this->Cell(60, 6, $kanan, 0, 0, 'R', 1);
+		$this->SetXY(6, $this->GetY() + 6);
+	}
 
-                                                $a  = $first_lokasi==$detailLokasi;
-                                                $b  = $second_kodept==$detailKodePt;
-                                                $c  = $third_dept==$detaildept;
+	function ruang($tinggi)
+	{
+		if ($this->GetY() + $tinggi > 196) $this->AddPage('L');
+	}
 
-                                                if ($row4->jenis_kelamin == '1'){
-                                                    $jk = 'L';                            
-                                                }else{
-                                                    $jk ='P';
-                                                }
-                                                if ($row->status_gaji == '1'){
-                                                    $statusAktifitas = 'Tidak';                            
-                                                }else{
-                                                    $statusAktifitas = 'Ya';     
-                                                }
-
-                                                if($a && $b && $c){
-                                                    $j++;
-                                                    $html .="<tr>
-                                                                <td valign=middle align=center border=1 size=7 rowspan=3 >".$j."</td>
-                                                                <td valign=middle align=center rowspan=2 border=1 size=7 height=7 >".$row4->no_npk."</td>
-                                                                <td valign=middle align=left border=1000 size=7>".$row4->no_ktp."</td>
-                                                                <td valign=middle align=left border=1101 size=7>".$row4->alamat_1."</td>
-                                                                <td valign=middle align=center border=1 size=7 rowspan=3>".$jk."</td>
-                                                                <td valign=middle align=center border=1 size=7 rowspan=2>".$row4->golongan."</td>
-                                                                <td valign=middle align=center border=1 size=7 rowspan=3>".$row4->tgl_masuk."</td>
-                                                                <td valign=middle align=center border=1 size=7 rowspan=3>".$row4->lama_kerja_tahun."</td>
-                                                                <td valign=middle align=center border=1 size=7 rowspan=3>".$row4->lama_kerja_bulan."</td>
-                                                                <td valign=middle align=center border=1 size=7 rowspan=3>".$row4->tgl_lahir."</td>
-                                                                <td valign=middle align=center border=1 size=7 rowspan=3>".$row4->umur_tahun."</td>
-                                                                <td valign=middle align=center border=1 size=7 rowspan=3>".$row4->umur_bulan."</td>
-                                                             </tr>
-                                                             <tr>
-                                                                <td valign=middle align=left border=0 size=7>".$row4->nama."</td>
-                                                                <td valign=middle align=lef border=0101 size=7>".$row4->alamat_3."</td>
-
-
-                                                             </tr>
-                                                             <tr>
-                                                                <td valign=middle align=center border=1 size=7 height=7>".$row4->npk_mandor."</td>
-                                                                <td valign=middle align=left border=0010 size=7>".$row4->bagian."</td>
-                                                                <td valign=middle align=left border=0111 size=7>".$row4->telpon." , ".$row4->hp."</td>
-                                                                <td valign=middle align=center border=1 size=7>".$statusAktifitas."</td>
-
-                                                             </tr>
-                                                             ";
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }    
-                        } 
-                    }   
-                }       
-            }
-
-    $html .="</table>";
-if ($export == 'excel'){
-    $html = str_replace('width=', '.', $html);
-    echo $html;
-}else{
-    $p->ln(5);
-    $p->htmltable($html);
-
-
-    $date =  date('d-m-Y');
-    if($print == 'print'){
-        $p->output('Laporan Biodata'.$date.'.pdf','D');
-    }else{
-        $p->output('Laporan Biodata'.$date.'.pdf','I');
-    }
+	function Footer()
+	{
+		$this->SetDrawColor(223, 230, 226);
+		$this->Line(6, 200, 291, 200);
+		$this->SetTextColor(100, 115, 107);
+		$this->SetFont('helvetica', '', 7);
+		$this->SetXY(6, 201);
+		$this->Cell(140, 4, 'ERP-SIAP  |  Laporan Master Biodata', 0, 0, 'L');
+		$this->SetXY(151, 201);
+		$this->Cell(140, 4, 'Halaman ' . $this->PageNo() . ' / {nb}', 0, 0, 'R');
+	}
 }
 
-?>
+$angka = function ($n) { return number_format($n, 0, ',', '.'); };
+$info = array();
+foreach ($filter as $label => $isi) $info[] = $label . ': ' . $isi;
+
+$p = new PDFDaftarBiodata('L', 'mm', 'A4');
+$p->SetTitle('Daftar Master Biodata');
+$p->SetAuthor('ERP-SIAP');
+$p->infoFilter = count($info) ? implode('  |  ', $info) : 'Semua data sesuai hak akses PT';
+$p->dicetakOleh = $dicetak_oleh;
+$p->adaTabel = count($result) > 0;
+$p->SetMargins(6, 25, 6, 8);
+$p->SetAutoPageBreak(false);
+$p->AddPage('L');
+
+if (count($result) == 0) {
+	$p->SetTextColor(31, 42, 36);
+	$p->SetFont('helvetica', 'B', 12);
+	$p->SetXY(6, 70);
+	$p->Cell(285, 8, 'Tidak ada data biodata yang cocok', 0, 0, 'C');
+	$p->SetFont('helvetica', '', 9);
+	$p->SetXY(6, 78);
+	$p->Cell(285, 6, 'Ubah atau kosongkan sebagian filter, lalu cetak kembali.', 0, 0, 'C');
+} else {
+	$namaGrup = function ($r) {
+		$pt = trim($r['kode_pt']) != '' ? trim($r['kode_pt']) . ' - ' . trim($r['nama_pt']) : 'Tanpa PT';
+		$dep = trim($r['nama_departemen']);
+		return $pt . '   /   ' . ($dep != '' ? $dep : 'Tanpa departemen');
+	};
+	$jumlah = array();
+	$total = array('aktif' => 0, 'L' => 0, 'P' => 0);
+	foreach ($result as $r) {
+		$g = $namaGrup($r);
+		$jumlah[$g] = isset($jumlah[$g]) ? $jumlah[$g] + 1 : 1;
+		if ($r['status_aktif'] == 'Aktif') $total['aktif']++;
+		if (stripos($r['jenis_kelamin'], 'laki') === 0) $total['L']++;
+		elseif (stripos($r['jenis_kelamin'], 'perempuan') === 0) $total['P']++;
+	}
+
+	$no = 0;
+	$grup = null;
+	foreach ($result as $r) {
+		$g = $namaGrup($r);
+		if ($g !== $grup) {
+			$p->grup = '';
+			$p->ruang(12);
+			$p->barisGrup($g, $angka($jumlah[$g]) . ' orang ');
+			$p->grup = $grup = $g;
+			$baris = 0;
+		}
+		$p->ruang(5);
+		$no++;
+		$jk = strtoupper(substr(trim($r['jenis_kelamin']), 0, 1));
+		$p->SetFont('helvetica', '', 7);
+		$lahir = trim($r['tempat_lahir']);
+		if ($r['tgl_lahir'] != '') { // yang dipotong tempatnya, bukan tanggalnya
+			$lahir = $lahir == '' ? $r['tgl_lahir'] : $p->muat($lahir, $p->kol[4][1] - $p->GetStringWidth(', ' . $r['tgl_lahir']) - 0.2) . ', ' . $r['tgl_lahir'];
+		}
+		$isi = array($angka($no), $r['npk'], $r['nama'], $jk, $lahir, $r['no_ktp'], $r['hp'], $r['nama_jabatan'],
+			$r['nama_lokasi'], $r['status_karyawan'], $r['tgl_masuk'], $r['status_aktif']);
+		$p->SetTextColor(31, 42, 36);
+		$p->SetFillColor(247, 249, 248);
+		$p->SetX(6);
+		foreach ($p->kol as $i => $k) {
+			if ($i == 11 && $r['status_aktif'] == 'Keluar') $p->SetTextColor(180, 35, 24);
+			$p->Cell($k[1], 5, $p->muat($isi[$i], $k[1]), 0, 0, $k[2], $baris % 2);
+		}
+		$p->SetXY(6, $p->GetY() + 5);
+		$baris++;
+	}
+
+	$p->grup = '';
+	$p->ruang(12);
+	$n = count($result);
+	$p->SetXY(6, $p->GetY() + 2);
+	$p->barisGrup('Total ' . $angka($n) . ' orang', 'Aktif ' . $angka($total['aktif']) . '  |  Keluar ' . $angka($n - $total['aktif'])
+		. '  |  L ' . $angka($total['L']) . '  |  P ' . $angka($total['P']) . ' ');
+}
+
+$p->Output('daftar_master_biodata_' . date('Ymd_Hi') . '.pdf', 'I');

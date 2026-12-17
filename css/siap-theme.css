@@ -18,7 +18,7 @@
   --siap-radius: 10px;
   --siap-radius-sm: 7px;
   --siap-shadow: 0 1px 2px rgba(16, 40, 28, .06), 0 2px 8px rgba(16, 40, 28, .05);
-  --siap-sidebar-w: 240px;
+  --siap-sidebar-w: 196px;
   --siap-font: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
@@ -73,6 +73,44 @@ body.siap-app .nav.child_menu li:before, body.siap-app .nav.child_menu li:after 
 body.siap-app .nav.child_menu > li > a { color: rgba(255,255,255,.8); padding: 7px 10px; font-size: 13px; border-radius: 6px; white-space: normal; line-height: 1.35; }
 body.siap-app .nav.child_menu > li > a:hover, body.siap-app .nav.child_menu > li.current-page > a { color: #fff; background: rgba(255,255,255,.1); }
 body.siap-app .nav.side-menu > li > a > .fa { width: 22px; }
+
+/* Sidebar ringkas di layar lebar; di HP ukuran tetap besar supaya mudah disentuh */
+@media (min-width: 992px) {
+  .nav-md .siap-brand { padding: 12px 12px 10px; }
+  .nav-md .siap-brand-link { gap: 8px; }
+  .nav-md .siap-brand-logo { width: 32px; height: 32px; }
+  .nav-md .siap-brand-text strong { font-size: 14px; }
+  .nav-md .siap-brand-text small { font-size: 10px; white-space: nowrap; }
+  .nav-md .siap-profile { gap: 8px; margin: 0 8px 8px; padding: 7px 8px; }
+  .nav-md .siap-avatar { width: 28px; height: 28px; border-width: 1px; }
+  .nav-md .siap-profile-info { line-height: 1.3; }
+  .nav-md .siap-profile-name { font-size: 12px; }
+  .nav-md .siap-profile-npk { font-size: 11px; }
+  .nav-md .siap-sidebar-module { margin: 4px 14px; font-size: 11px; letter-spacing: .05em; }
+  .nav-md .siap-sidebar-module .fa { font-size: 12px; margin-right: 4px; }
+  .nav-md.siap-app .main_menu_side { padding: 0 6px 16px; }
+  .nav-md.siap-app .nav.side-menu > li { margin-bottom: 1px; }
+  .nav-md.siap-app .nav.side-menu > li > a { display: flex; align-items: center; margin-bottom: 0; padding: 8px; font-size: 12.5px; line-height: 1.35; }
+  .nav-md.siap-app .nav.side-menu > li > a > .fa { flex: none; width: 20px; font-size: 13px; }
+  .nav-md.siap-app .nav.side-menu > li > a > .fa.fa-chevron-down { width: auto; margin: 0 0 0 auto; padding-left: 6px; font-size: 9px; opacity: .7; transition: transform .2s; }
+  .nav-md.siap-app .nav.side-menu > li.active > a > .fa.fa-chevron-down { transform: rotate(180deg); }
+  .nav-md.siap-app .nav.child_menu { padding: 0 0 4px; }
+  .nav-md.siap-app .nav.child_menu > li { margin-left: 17px; padding-left: 6px; border-left: 1px solid rgba(255,255,255,.18); }
+  .nav-md.siap-app .nav.child_menu > li > a { padding: 5px 8px; font-size: 12px; }
+  /* Mode ciut: ikon dan nama singkat saja, submenu muncul di samping */
+  .nav-sm .siap-brand-text, .nav-sm .siap-profile-info, .nav-sm .siap-sidebar-module { display: none; }
+  .nav-sm .siap-brand { justify-content: center; padding: 12px 0 10px; }
+  .nav-sm .siap-brand-logo { width: 34px; height: 34px; }
+  .nav-sm .siap-profile { justify-content: center; margin: 0 8px 8px; padding: 6px 0; }
+  .nav-sm .siap-avatar { width: 28px; height: 28px; border-width: 1px; }
+  .nav-sm.siap-app .main_menu_side { padding: 0 4px 16px; }
+  .nav-sm.siap-app .nav.side-menu > li > a { padding: 8px 2px; font-size: 10.5px; line-height: 1.25; text-align: center !important; white-space: normal; }
+  .nav-sm.siap-app .nav.side-menu > li > a > .fa { display: block; width: auto; margin: 0 0 4px; font-size: 16px !important; text-align: center; }
+  .nav-sm.siap-app .nav.side-menu > li > a > .fa.fa-chevron-down { display: none; }
+  .nav-sm.siap-app .nav.child_menu { width: 220px; max-height: 80vh; overflow-y: auto; padding: 6px; background: #17492f; border-radius: 0 8px 8px 0; box-shadow: 4px 4px 16px rgba(0,0,0,.25); }
+  .nav-sm.siap-app .nav.child_menu li { padding-left: 0; }
+  .nav-sm.siap-app .nav.child_menu > li > a { padding: 6px 10px; font-size: 12px; text-align: left !important; }
+}
 
 /* ---------- Top bar ---------- */
 body.siap-app .top_nav .nav_menu { background: var(--siap-surface); border-bottom: 1px solid var(--siap-border); margin-bottom: 0; box-shadow: 0 1px 3px rgba(0,0,0,.04); }

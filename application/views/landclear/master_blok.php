@@ -162,7 +162,8 @@
                                         <th>Sisip</th>
                                         <th>Mati</th>
                                         <th>Panen</th>
-                                     
+                                        <th>Petani / Pemilik</th>
+
                                     </tr>
                                 </thead>
                                 <tbody id="body1-mandor-sel-id">
@@ -199,7 +200,8 @@
                                          <td>
                                             <input class="form-control"  id="input-panen0" style="width:100px;" disabled>
                                         </td>
-                                       
+                                        <td class="bp-cell"><button type="button" class="btn btn-default btn-sm bp-btn" disabled>-</button></td>
+
                                     </tr>
                                 </tbody>
                         </table>
@@ -541,3 +543,82 @@
     </div>
     <!-- /.modal-dialog -->
 </div>
+
+
+<!-- ================= PETANI / PEMILIK PER BLOK ================= -->
+<input type="hidden" id="urlBpCounts" value="<?php echo site_url('landclear/blok_petani_counts');?>">
+<input type="hidden" id="urlBpList" value="<?php echo site_url('landclear/blok_petani_list');?>">
+<input type="hidden" id="urlBpSearch" value="<?php echo site_url('landclear/blok_petani_search');?>">
+<input type="hidden" id="urlBpAdd" value="<?php echo site_url('landclear/blok_petani_add');?>">
+<input type="hidden" id="urlBpDelete" value="<?php echo site_url('landclear/blok_petani_delete');?>">
+<div class="modal fade" id="bp-modal" tabindex="-1" role="dialog" aria-labelledby="bp-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Tutup">&times;</button>
+                <h4 class="modal-title" id="bp-modal-title">Petani / Pemilik Blok <b id="bp-blok"></b> <small>PT <span id="bp-pt"></span></small></h4>
+            </div>
+            <div class="modal-body">
+                <div id="bp-alert" class="alert" style="display:none;" role="alert"></div>
+
+                <div class="bp-add">
+                    <label for="bp-search">Tambah NPK dari Master Biodata</label>
+                    <div class="bp-add-row">
+                        <div class="bp-search-wrap">
+                            <input type="text" class="form-control" id="bp-search" placeholder="Ketik NPK atau nama..." autocomplete="off">
+                            <ul class="bp-results" id="bp-results" role="listbox" style="display:none;"></ul>
+                        </div>
+                        <input type="text" class="form-control" id="bp-ket" maxlength="255" placeholder="Keterangan (opsional)">
+                        <button type="button" class="btn btn-success" id="bp-add-btn" disabled><i class="fa fa-plus"></i> Tambah</button>
+                    </div>
+                    <p class="bp-chosen" id="bp-chosen">Pilih NPK dari hasil pencarian.</p>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-striped table-bordered table-hover bp-table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px;">No</th>
+                                <th>NPK</th>
+                                <th>Nama</th>
+                                <th>Status Biodata</th>
+                                <th>Keterangan</th>
+                                <th>Diinput</th>
+                                <th style="width:60px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="bp-body">
+                            <tr><td colspan="7" class="text-center text-muted">Memuat...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <span class="bp-total" id="bp-total"></span>
+                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+<style>
+    .bp-cell { white-space: nowrap; }
+    .bp-btn { min-width: 92px; }
+    .bp-btn .badge { margin-left: 4px; }
+    .bp-btn.bp-empty { color: #6b7280; }
+    .bp-add { background: #f6f8f7; border: 1px solid #e3e8e5; border-radius: 8px; padding: 12px; margin-bottom: 14px; }
+    .bp-add label { font-weight: 600; margin-bottom: 6px; }
+    .bp-add-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .bp-search-wrap { position: relative; flex: 2 1 240px; }
+    .bp-add-row #bp-ket { flex: 2 1 180px; width: auto; }
+    .bp-add-row #bp-add-btn { flex: 0 0 auto; }
+    .bp-results { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 4px 0; list-style: none;
+                  background: #fff; border: 1px solid #d5dbd8; border-radius: 6px; box-shadow: 0 8px 20px rgba(0,0,0,.12); max-height: 260px; overflow-y: auto; }
+    .bp-results li { padding: 7px 10px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
+    .bp-results li:hover, .bp-results li.active { background: #e7f3ec; }
+    .bp-results li small { color: #6b7280; }
+    .bp-results li.bp-none { cursor: default; color: #6b7280; }
+    .bp-chosen { margin: 6px 0 0; font-size: 12px; color: #6b7280; }
+    .bp-chosen b { color: #1f6b45; }
+    .bp-total { float: left; line-height: 34px; color: #6b7280; }
+</style>
+<script type="text/javascript" src="<?php echo base_url();?>js/blok-petani.js?v=3"></script>

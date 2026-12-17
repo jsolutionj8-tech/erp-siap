@@ -20,6 +20,13 @@ Class Landclear_model extends CI_Model {
 	}
 
 	public function getMasterBlok($data){
+		// TM diambil dari transaksi_potensi_panen. Bila potensi belum diproses, TM dihitung dari
+		// bulan/tahun tanam (pembulatan) dengan aturan yang sama: bulan 1-12 = -2 (TBM 1),
+		// 13-24 = -1 (TBM 2), 25-36 = 0 (TBM 3), 37-48 = 1 (TM 1), dst.
+		$tanam_valid = "coalesce(trim(a.tahun_pembulatan),'') ~ '^[0-9]{4}$' and coalesce(trim(a.bulan_pembulatan),'') ~ '^(0?[1-9]|1[0-2])$'";
+		$umur_bulan = "((".(int)date('Y')." - trim(a.tahun_pembulatan)::int)*12 + ".(int)date('n')." - trim(a.bulan_pembulatan)::int)";
+		$tm_hitung = "(case when ".$tanam_valid." then greatest(-2, floor((".$umur_bulan." - 1)/12.0) - 2)::int end)";
+		$panen_hitung = "(case when ".$tanam_valid." then (array_agg(a.periode order by a.luas desc))[1] + make_interval(months => ".$umur_bulan.") end)";
 		$where ='';
 		$select = "";
 		$groupby = "";
@@ -135,7 +142,7 @@ Class Landclear_model extends CI_Model {
 			$select = ",y.ps3 as perhitungan";
 			$groupby = ",y.ps3";
 			//" LEFT JOIN (SELECT kode_pt,kode_blok,stat_perhitungan,periode_panen FROM landclearing.transaksi_potensi_panen GROUP BY kode_blok,kode_pt,stat_perhitungan,periode_panen) x ON x.kode_pt = a.kode_pt and x.kode_blok = a.kode_blok
-			$join = "LEFT JOIN landclearing.standard_marihat y ON y.umur_tahun::integer = b.tm+2 AND a.kode_pt = y.kode_pt";
+			$join = "LEFT JOIN landclearing.standard_marihat y ON y.umur_tahun::integer = coalesce(b.tm,".$tm_hitung.")+2 AND a.kode_pt = y.kode_pt";
 			
 		}
 
@@ -145,7 +152,7 @@ Class Landclear_model extends CI_Model {
 								  	a.kode_blok ,
 							  		a.bulan_pembulatan as bulan_tanam,
 								  	a.tahun_pembulatan as tahun_tanam,
-								  	sum(a.luas) as luas ,
+								  	round(sum(a.luas)::numeric,4)::float8 as luas ,
 								  	sum(a.pokok) as pokok ,
 								  	max(a.sph) as sph ,
 								  	max(a.inti_plasma) as inti_plasma ,
@@ -159,7 +166,7 @@ Class Landclear_model extends CI_Model {
 								  	sum(a.panen) as panen,
 								  	a.bulan_pembulatan ,
 								  	a.tahun_pembulatan ,
-									max(b.tm) as tm,to_char(max(b.periode_panen),'DD/MM/YYYY') as periode_panen ".$select.",substring(a.kode_blok from 1 for 2) as afdelling
+									coalesce(max(b.tm),".$tm_hitung.") as tm,to_char(coalesce(max(b.periode_panen),".$panen_hitung."),'DD/MM/YYYY') as periode_panen ".$select.",substring(a.kode_blok from 1 for 2) as afdelling
 									FROM landclearing.master_blok a	
 									left join landclearing.transaksi_potensi_panen b on b.kode_pt=a.kode_pt 
 									and b.periode_tanam=(select z.periode from landclearing.master_blok z where z.kode_pt=a.kode_pt and z.kode_blok=b.kode_blok order by luas desc limit 1)
@@ -3738,5 +3745,168 @@ public function model_delete_dropping_persil($data){
 		return $query->result() ;
 
 	}
+	// =====================================================================
+	// PETANI / PEMILIK PER BLOK  (landclearing.master_blok_petani)
+	// 1 blok (kode_pt + kode_blok) : n NPK master biodata
+	// =====================================================================
+
+	/** Daftar PT yang boleh diakses user; null = semua (admin). */
+	public function bp_allowed_pt()
+	{
+		$hak = $this->session->userdata('session_hak');
+		if (isset($hak['is_admin']) && $hak['is_admin'] === 't') return null;
+		$pts = array();
+		foreach ((array) $this->session->userdata('session_hak_pt') as $p) {
+			$p = trim(str_replace("'", '', (string) $p));
+			if ($p !== '') $pts[] = $p;
+		}
+		return array_values(array_unique($pts));
+	}
+
+	public function bp_can_pt($kode_pt)
+	{
+		$pts = $this->bp_allowed_pt();
+		return $pts === null || in_array(trim((string) $kode_pt), $pts, true);
+	}
+
+	public function blok_exists($kode_pt, $kode_blok)
+	{
+		return $this->db->query(
+			"SELECT 1 FROM landclearing.master_blok WHERE trim(kode_pt) = ? AND trim(kode_blok) = ? LIMIT 1",
+			array(trim((string) $kode_pt), trim((string) $kode_blok))
+		)->num_rows() > 0;
+	}
+
+	/** Jumlah petani per blok untuk satu PT: array(kode_blok => jumlah). */
+	public function blok_petani_counts($kode_pt)
+	{
+		$rows = $this->db->query(
+			"SELECT kode_blok, count(*) AS jml FROM landclearing.master_blok_petani
+			  WHERE kode_pt = ? GROUP BY kode_blok",
+			array(trim((string) $kode_pt))
+		)->result();
+		$out = array();
+		foreach ($rows as $r) $out[$r->kode_blok] = (int) $r->jml;
+		return $out;
+	}
+
+	public function blok_petani_list($kode_pt, $kode_blok)
+	{
+		return $this->db->query(
+			"SELECT p.no_npk, p.keterangan, to_char(p.insert_date, 'DD/MM/YYYY') AS tgl_input, p.user_insert,
+			        b.nama, b.kode_pt AS kode_pt_bio, coalesce(b.status_biodata, 'KARYAWAN') AS status_biodata,
+			        to_char(b.tgl_keluar, 'DD/MM/YYYY') AS tgl_keluar
+			   FROM landclearing.master_blok_petani p
+			   LEFT JOIN payroll.master_biodata b ON b.no_npk = p.no_npk
+			  WHERE p.kode_pt = ? AND p.kode_blok = ?
+			  ORDER BY b.nama, p.no_npk",
+			array(trim((string) $kode_pt), trim((string) $kode_blok))
+		)->result();
+	}
+
+	/** Cari biodata aktif (NPK / nama), Petani ditampilkan lebih dulu. */
+	public function blok_petani_search($q, $limit = 20)
+	{
+		$q = trim((string) $q);
+		$params = array();
+		// tgl_keluar = tanggal berhenti bekerja; tidak berlaku untuk biodata berstatus PETANI
+		$where = "(coalesce(b.status_biodata, 'KARYAWAN') = 'PETANI' OR b.tgl_keluar IS NULL OR b.tgl_keluar >= current_date)"
+		       . " AND coalesce(trim(b.nama), '') <> ''";
+		if ($q !== '') {
+			$where .= " AND (b.no_npk ILIKE ? OR b.nama ILIKE ?)";
+			$like = '%' . str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), $q) . '%';
+			$params[] = $like;
+			$params[] = $like;
+		}
+		$pts = $this->bp_allowed_pt();
+		if ($pts !== null) {
+			if (!$pts) return array();
+			$where .= " AND trim(b.kode_pt) IN (" . implode(',', array_fill(0, count($pts), '?')) . ")";
+			$params = array_merge($params, $pts);
+		}
+		return $this->db->query(
+			"SELECT b.no_npk, b.nama, b.kode_pt, coalesce(b.status_biodata, 'KARYAWAN') AS status_biodata
+			   FROM payroll.master_biodata b
+			  WHERE $where
+			  ORDER BY (coalesce(b.status_biodata, 'KARYAWAN') = 'PETANI') DESC, b.nama
+			  LIMIT " . (int) $limit,
+			$params
+		)->result();
+	}
+
+	/** Tambah NPK ke blok. Mengembalikan '' jika berhasil, atau pesan kesalahan. */
+	public function blok_petani_add($kode_pt, $kode_blok, $no_npk, $keterangan, $user)
+	{
+		$kode_pt = trim((string) $kode_pt);
+		$kode_blok = trim((string) $kode_blok);
+		$no_npk = trim((string) $no_npk);
+		$keterangan = trim((string) $keterangan);
+		if ($kode_pt === '' || $kode_blok === '' || $no_npk === '') return 'PT, blok dan NPK wajib diisi.';
+		if (strlen($keterangan) > 255) return 'Keterangan maksimal 255 karakter.';
+		if (!$this->bp_can_pt($kode_pt)) return 'Anda tidak memiliki akses ke PT ' . $kode_pt . '.';
+		if (!$this->blok_exists($kode_pt, $kode_blok)) return 'Blok ' . $kode_blok . ' belum tersimpan di master blok PT ' . $kode_pt . '.';
+
+		$bio = $this->db->query(
+			"SELECT kode_pt, tgl_keluar FROM payroll.master_biodata WHERE no_npk = ? LIMIT 1", array($no_npk)
+		)->row();
+		if (!$bio) return 'NPK ' . $no_npk . ' tidak ada di master biodata.';
+		if (!$this->bp_can_pt($bio->kode_pt)) return 'Anda tidak memiliki akses ke biodata NPK ' . $no_npk . '.';
+
+		$dup = $this->db->query(
+			"SELECT 1 FROM landclearing.master_blok_petani WHERE kode_pt = ? AND kode_blok = ? AND no_npk = ?",
+			array($kode_pt, $kode_blok, $no_npk)
+		)->num_rows();
+		if ($dup) return 'NPK ' . $no_npk . ' sudah terdaftar di blok ' . $kode_blok . '.';
+
+		$ok = $this->db->query(
+			"INSERT INTO landclearing.master_blok_petani (kode_pt, kode_blok, no_npk, keterangan, user_insert)
+			 VALUES (?, ?, ?, ?, ?)",
+			array($kode_pt, $kode_blok, $no_npk, $keterangan === '' ? null : $keterangan, (string) $user)
+		);
+		if (!$ok) return 'Gagal menyimpan.';
+		$this->master->log('Tambah petani blok ' . $kode_pt . '/' . $kode_blok . ' NPK ' . $no_npk);
+		return '';
+	}
+
+	public function blok_petani_delete($kode_pt, $kode_blok, $no_npk)
+	{
+		if (!$this->bp_can_pt($kode_pt)) return false;
+		$this->db->query(
+			"DELETE FROM landclearing.master_blok_petani WHERE kode_pt = ? AND kode_blok = ? AND no_npk = ?",
+			array(trim((string) $kode_pt), trim((string) $kode_blok), trim((string) $no_npk))
+		);
+		$n = $this->db->affected_rows();
+		if ($n) $this->master->log('Hapus petani blok ' . $kode_pt . '/' . $kode_blok . ' NPK ' . $no_npk);
+		return $n > 0;
+	}
+
+	/**
+	 * Jaga relasi saat blok diganti nama / dihapus di master blok:
+	 * - blok lama sudah tidak ada & blok baru ada  -> pindahkan petani ke blok baru
+	 * - blok lama sudah tidak ada sama sekali      -> hapus daftar petaninya
+	 */
+	public function blok_petani_sync($kode_pt, $old_blok, $new_blok = '')
+	{
+		$kode_pt = trim((string) $kode_pt);
+		$old_blok = trim((string) $old_blok);
+		$new_blok = trim((string) $new_blok);
+		if ($kode_pt === '' || $old_blok === '' || $old_blok === $new_blok) return;
+		if ($this->blok_exists($kode_pt, $old_blok)) return;
+
+		if ($new_blok !== '' && $this->blok_exists($kode_pt, $new_blok)) {
+			$this->db->query(
+				"INSERT INTO landclearing.master_blok_petani (kode_pt, kode_blok, no_npk, keterangan, insert_date, user_insert)
+				 SELECT kode_pt, ?, no_npk, keterangan, insert_date, user_insert
+				   FROM landclearing.master_blok_petani WHERE kode_pt = ? AND kode_blok = ?
+				 ON CONFLICT (kode_pt, kode_blok, no_npk) DO NOTHING",
+				array($new_blok, $kode_pt, $old_blok)
+			);
+		}
+		$this->db->query(
+			"DELETE FROM landclearing.master_blok_petani WHERE kode_pt = ? AND kode_blok = ?",
+			array($kode_pt, $old_blok)
+		);
+	}
+
 }
 

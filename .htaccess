@@ -11,3 +11,13 @@ Options -Indexes
 
 # Blokir folder repository & aplikasi
 RedirectMatch 404 /\.(git|hg|svn)(/|$)
+
+# Form master (kode aktivitas, perkiraan, dll.) mengirim ribuan input sekali simpan.
+# Batas bawaan PHP hanya 1000; sisanya dibuang dan data tersimpan sebagian.
+# Untuk PHP-FPM/CGI pengaturan yang sama ada di .user.ini
+<IfModule php7_module>
+    php_value max_input_vars 100000
+</IfModule>
+<IfModule php_module>
+    php_value max_input_vars 100000
+</IfModule>

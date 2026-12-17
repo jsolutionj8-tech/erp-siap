@@ -1,4 +1,9 @@
 $(document).ready(function() {
+   // Judul kelompok PT tidak boleh dipilih: hentikan klik sebelum sampai ke handler halaman
+   $('#global-sel-id').on('click', 'tr.pt-header', function(e) {
+      e.stopPropagation();
+   });
+
   $(document).on('click',".btn-modal" ,function() {
 
       showAllrow("global-sel-id");
@@ -75,7 +80,10 @@ $(document).ready(function() {
 
                     //debugger;
                  
-                     if (typeof attr_option === 'undefined') {
+                     if (row.is_header) {
+                         // induk PT yang hanya jadi judul kelompok (lihat fetch_site_popup)
+                         html += '<tr class="pt-header" style="background-color:#dff0d8; cursor:not-allowed;">';
+                     }else if (typeof attr_option === 'undefined') {
                          html += '<tr>';
                      }else if(attr_option == '1'){
                          if ($.trim(row.option_level) == 0 || $.trim(row.option_level) == 1 || $.trim(row.option_level) == 2){
@@ -165,7 +173,9 @@ $(document).ready(function() {
                              }else if(attr_option == '3'){
 
                                 if(col=='tm'){
-                                  if($.trim(val) == '-2'){
+                                  if(val === null || $.trim(val) === ''){
+                                      isi = '-';
+                                  }else if($.trim(val) == '-2'){
                                       isi = 'TBM 1';
                                   }else if($.trim(val) == '-1'){
                                       isi = 'TBM 2';

@@ -45,7 +45,7 @@ foreach ($siap_modules as $m) {
   <link href="<?php echo base_url(); ?>build/css/custom.min.css" rel="stylesheet">
   <link href="<?php echo base_url(); ?>css/global.css" rel="stylesheet">
   <!-- Tema SIAP (tampilan modern & responsif) -->
-  <link href="<?php echo base_url(); ?>css/siap-theme.css?v=3" rel="stylesheet">
+  <link href="<?php echo base_url(); ?>css/siap-theme.css?v=4" rel="stylesheet">
 
   <script>window.SIAP_BASE = '<?php echo base_url(); ?>';</script>
   <script src="<?php echo base_url(); ?>js/jquery.min.js"></script>

@@ -53,50 +53,52 @@ Class Payroll extends CI_Controller {
 	}
 	
 	public function biodata(){
-		if($this->session->userdata('logged_in','npk')){
-			$batas=10;//items per page	
-			$ispage = $this->uri->segment(3);	
-			/*baru */
-			if (empty($_POST['filter'])){
-				$filter = $this->tool_model->save(strtoupper($this->uri->segment(4)));
-			}else{
-				$filter = $this->tool_model->save(strtoupper($this->input->post('filter')));	
-			}
-			
-			$data['search'] = $filter; 
-			/*end */
-			if($ispage != ""){
-				$data['page'] = $ispage;
-				$start = ($ispage-1)*$batas;
-			}
-			else {
-				$data['page'] = 1;
-				$start = 0;
-			}
-			$jmldata=$this->payroll_model->record_count($filter);
-
-			//list biodata
-			$data['site'] = $this->accounting_model->fetch_site_data();
-			$data['results'] = $this->payroll_model->fetch_data($batas,$start,$filter);
-			$data['view'] = "payroll/biodata.php";
-			$data['sideMenu'] = "menu/menuPayroll.php";
-			$data['jmlhalaman']=ceil($jmldata/$batas);
-
-			//setting form biodata
-			$data['_lokasi'] = $this->master->tperusahaan();
-			$data['_bagian'] = $this->master->master_bagian();
-			$data['_pendidikan'] = $this->master->master_pendidikan();
-			$data['kode']='5';
-			$data['_gol'] = $this->master->master_kelompok_organisasi($data);
-			$data['_direktorat'] = $this->master->master_kelompok_organisasi('1');
-			$data['_divisi'] = $this->master->master_kelompok_organisasi('2');
-			$data['_kodebagian'] = $this->master->master_kelompok_organisasi('4');
-			$data['_dept'] = $this->master->master_kelompok_organisasi('3');
-
-			$this->load->view('mainmenu',$data);
-		}else{
+		if(!$this->session->userdata('logged_in','npk')){
 			$this->load->view('index');
+			return;
 		}
+		$g = function($k) { return trim((string) $this->input->get($k)); };
+		$pilih = function($v, $boleh) { return in_array($v, $boleh, true) ? $v : ''; };
+		// tautan lama: biodata/{halaman}/{cari} dan form pencarian POST
+		$cari = $g('cari') !== '' ? $g('cari') : (string) $this->input->post('filter');
+		if ($cari === '' && $this->uri->segment(4)) $cari = urldecode($this->uri->segment(4));
+		$f = array(
+			'pt'     => preg_match('/^[\w.-]{1,10}$/', $g('pt')) ? $g('pt') : '',
+			'jenis'  => $pilih($g('jenis'), array('KARYAWAN', 'PETANI')),
+			'gaji'   => $pilih($g('gaji'), array('1', '2')),
+			'status' => $pilih($g('status'), array('1', '2', '3', '4', '5')),
+			'aktif'  => $g('aktif') === '' ? 'aktif' : $pilih($g('aktif'), array('aktif', 'keluar', 'semua')),
+			'cari'   => mb_substr(trim($cari), 0, 60),
+			'urut'   => $pilih($g('urut'), array('nama', 'npk', 'masuk')),
+		);
+		$per = in_array((int) $g('per'), array(10, 20, 50, 100)) ? (int) $g('per') : 20;
+		$hal = max(1, (int) ($g('hal') !== '' ? $g('hal') : $this->uri->segment(3)));
+
+		$data['filter']  = $f;
+		$data['ringkas'] = $this->payroll_model->ringkas_daftar_bio($f);
+		$data['per']     = $per;
+		$data['halaman'] = min($hal, max(1, (int) ceil($data['ringkas']->jumlah / $per)));
+		$data['results'] = $this->payroll_model->daftar_bio($f, $per, ($data['halaman'] - 1) * $per);
+		$data['daftar_pt'] = $this->payroll_model->pt_daftar_bio();
+		$data['search'] = $f['cari'];
+
+		$data['site'] = $this->accounting_model->fetch_site_data();
+		$data['judul'] = 'Master Biodata';
+		$data['view'] = "payroll/biodata.php";
+		$data['sideMenu'] = "menu/menuPayroll.php";
+
+		//setting form biodata
+		$data['_lokasi'] = $this->master->tperusahaan();
+		$data['_bagian'] = $this->master->master_bagian();
+		$data['_pendidikan'] = $this->master->master_pendidikan();
+		$data['kode']='5';
+		$data['_gol'] = $this->master->master_kelompok_organisasi($data);
+		$data['_direktorat'] = $this->master->master_kelompok_organisasi('1');
+		$data['_divisi'] = $this->master->master_kelompok_organisasi('2');
+		$data['_kodebagian'] = $this->master->master_kelompok_organisasi('4');
+		$data['_dept'] = $this->master->master_kelompok_organisasi('3');
+
+		$this->load->view('mainmenu',$data);
 	}
 
 	public function formBio(){
@@ -108,6 +110,8 @@ Class Payroll extends CI_Controller {
 
 	public function setup_aktivitas(){
 		$data['site'] = $this->accounting_model->fetch_site_data();
+		$data['judul'] = 'Setup Nilai Aktivitas per HK';
+		$data['daftar_bagian'] = $this->db->query("SELECT trim(kode_lokasi) AS kode_lokasi, trim(nama_lokasi) AS nama_lokasi FROM setup_lokasi ORDER BY kode_lokasi")->result();
 		$data['view'] = "payroll/setup_aktivitas.php";
 		$data['sideMenu'] = "menu/menuPayroll.php";
 	
@@ -509,7 +513,12 @@ Class Payroll extends CI_Controller {
 		$dataBio[98] = str_replace(',', '.', $this->input->post('tjp'));
 		$dataBio[99] = str_replace(',', '.', $this->input->post('pjp_prs'));
 		$dataBio[100] = str_replace(',', '.', $this->input->post('pjp_kry'));
-		
+		// Status biodata: KARYAWAN / PETANI (disimpan terpisah dengan query binding)
+		$dataBio[101] = strtoupper(trim((string) $this->input->post('status_biodata')));
+		if (!array_key_exists($dataBio[101], Payroll_model::status_biodata_list())) {
+			$dataBio[101] = 'KARYAWAN';
+		}
+
 		$data['kode_npk']=$dataBio[2];
 		$q = $this->payroll_model->get_bio($data);
 
@@ -924,39 +933,37 @@ Class Payroll extends CI_Controller {
 	}
 
 	public function kemandoran(){
-		$data['status_gaji'] ='2';
-		if($this->session->userdata('logged_in','npk')){
-			$batas=10;//items per page	
-			$ispage = $this->uri->segment(3);	
-			if (empty($_POST['filter'])){
-				$filter = strtoupper($this->uri->segment(4));
-			}else{
-				$filter = strtoupper($this->input->post('filter'));	
-			}
-			
-			$data['search'] = $filter; 
-			if($ispage != ""){
-				$data['page'] = $ispage;
-				$start = ($ispage-1)*$batas;
-			}
-			else {
-				$data['page'] = 1;
-				$start = 0;
-			}
-			$jmldata=$this->payroll_model->record_countKemandoran($filter,$data);
-
-			//list biodata
-			$data['site'] = $this->accounting_model->fetch_site_data();
-			$data['results'] = $this->payroll_model->fetch_dataKemandoran($batas,$start,$filter,$data);
-
-			$data['view'] = "payroll/kemandoran.php";
-			$data['sideMenu'] = "menu/menuPayroll.php";
-			$data['jmlhalaman']=ceil($jmldata/$batas);
-
-			$this->load->view('mainmenu',$data);
-		}else{
+		if(!$this->session->userdata('logged_in','npk')){
 			$this->load->view('index');
+			return;
 		}
+		$g = function($k) { return trim((string) $this->input->get($k)); };
+		// tautan lama: kemandoran/{halaman}/{cari} dan form pencarian POST
+		$cari = $g('cari') !== '' ? $g('cari') : (string) $this->input->post('filter');
+		if ($cari === '' && $this->uri->segment(4)) $cari = urldecode($this->uri->segment(4));
+		$f = array(
+			'gaji' => $g('gaji') === '' ? '2' : (in_array($g('gaji'), array('1', 'semua'), true) ? $g('gaji') : '2'),
+			'pt'   => preg_match('/^[\w.-]{1,10}$/', $g('pt')) ? $g('pt') : '',
+			'dept' => preg_match('/^\w{1,2}$/', $g('dept')) ? $g('dept') : '',
+			'cari' => mb_substr(trim($cari), 0, 60),
+			'urut' => in_array($g('urut'), array('nama', 'anggota', 'pt'), true) ? $g('urut') : '',
+		);
+		$saring = $f;
+		if ($saring['gaji'] == 'semua') $saring['gaji'] = '';
+		$per = in_array((int) $g('per'), array(10, 20, 50, 100)) ? (int) $g('per') : 20;
+		$hal = max(1, (int) ($g('hal') !== '' ? $g('hal') : $this->uri->segment(3)));
+
+		$data['filter']  = $f;
+		$data['ringkas'] = $this->payroll_model->ringkas_daftar_mandor($saring);
+		$data['per']     = $per;
+		$data['halaman'] = min($hal, max(1, (int) ceil($data['ringkas']->jumlah / $per)));
+		$data['results'] = $this->payroll_model->daftar_mandor($saring, $per, ($data['halaman'] - 1) * $per);
+		$data['pilihan'] = $this->payroll_model->pilihan_daftar_mandor();
+
+		$data['judul'] = 'Master Kemandoran';
+		$data['view'] = "payroll/kemandoran.php";
+		$data['sideMenu'] = "menu/menuPayroll.php";
+		$this->load->view('mainmenu',$data);
 	}
 
 	public function formKemandoran(){
@@ -967,6 +974,7 @@ Class Payroll extends CI_Controller {
 			
 			$data['blok'] = $this->master->master_blok();
 			$data['aksi'] = 'insert';
+			$data['judul'] = $data['status_gaji'] == '1' ? 'Setup Level Karyawan' : 'Form Kemandoran';
 			$data['view'] = "payroll/formKemandoran.php";
 			$data['sideMenu'] = "menu/menuPayroll.php";
 
@@ -1010,6 +1018,8 @@ Class Payroll extends CI_Controller {
 				$data['tahun_tanam'] = $mandorH->tahun_tanam;	
 				$data['periode_panen'] = $mandorH->periode_panen;
 				$data['jenis_pekerjaan'] = $mandorH->jenis_pekerjaan;		
+				$data['npk_kerani'] = $mandorH->npk_kerani;
+				$data['nama_kerani'] = $mandorH->nama_kerani;
 				if(trim($data['tm']) == '-2'){
 		      		$data['tm'] = 'TBM 1';
 			    }else if(trim($data['tm']) == '-1'){
@@ -1028,6 +1038,7 @@ Class Payroll extends CI_Controller {
 			}
 			$data['mandorDt'] = $this->payroll_model->mandorDetailBykode($site,$mandor);
 
+			$data['judul'] = $data['status_gaji'] == '1' ? 'Setup Level Karyawan' : 'Form Kemandoran';
 			$data['view'] = "payroll/formKemandoran.php";
 			$data['sideMenu'] = "menu/menuPayroll.php";
 
@@ -1054,6 +1065,7 @@ Class Payroll extends CI_Controller {
 		$data[14] = $this->input->post('tahun_tanam');
 		$data[15] = $this->tool_model->convertNull($this->input->post('periode_panen'));
 		$data[16] = $this->input->post('jenis_pekerjaan');
+		$data[17] = $this->input->post('kerani_id');
 		if(trim($data[12]) == 'TBM 1'){
       		$data[12] = '-2';
 	    }else if(trim($data[12]) == 'TBM 2'){
@@ -1376,6 +1388,7 @@ Class Payroll extends CI_Controller {
 		$this->load->library('fpdf');
 		$type = $this->input->post('aksi');
 		$data['site'] = $this->input->post('site_id');
+		$data['status_biodata'] = $this->input->post('status_biodata');
 		$data['export'] = $this->input->post('export');
 		$data['lokasi'] = $this->input->post('lokasi');
 		$data['departemen'] = $this->input->post('departemen');
@@ -1403,6 +1416,14 @@ Class Payroll extends CI_Controller {
 		$data['kerja_awal'] = $this->input->post('kerja_awal');
 		$data['kerja_akhir'] = $this->input->post('kerja_akhir');
 
+		if (!$type){ // alamat dibuka langsung tanpa filter
+			redirect('payroll/reportBiodata');
+		}
+		if ($type=='1' || $type=='7'){
+			$this->_laporan_master_biodata($data,$type);
+			return;
+		}
+
 		$data['firstLevel'] = $this->laporan_payroll_model->firstLevelBio($data);
 		$data['secondLevel'] = $this->laporan_payroll_model->secondLevelBio($data);
 		$data['thirdLevel'] = $this->laporan_payroll_model->thirdLevelBio($data);
@@ -1414,9 +1435,7 @@ Class Payroll extends CI_Controller {
 		if($data['detailLevel'] == false || $data['allBio'] == false) {
 			$this->load->view('global/laporan/laporan_kosongPDF');
 		} else {
-			if ($type=='1'){
-				$this->load->view('payroll/laporanbio',$data);
-			}else if ($type=='2'){
+			if ($type=='2'){
 				$this->load->view('payroll/laporanbio2',$data);
 			}else if ($type=='3'){
 				$this->load->view('payroll/laporanbio3',$data);
@@ -1438,25 +1457,65 @@ Class Payroll extends CI_Controller {
 				$data['result'] = $this->payroll_model->selectBioByMandor($data);
 				$data['judul'] = "Data Karyawan";
 				$this->load->view('payroll/biodatapdf',$data);
-			} else if($type=='7'){
-				$qry_field = $this->db->query("select column_name as field
-                                                from information_schema.columns 
-                                                where table_name = 'vw_master_biodata';");
-				$arr_head = array();
-				foreach ($qry_field->result() as $row) {
-					array_push($arr_head,$row->field);
-				}
-				if($data['field'] == '') {
-					$data['heading'] = $arr_head;
-				} else {
-					$data['heading'] = $data['field']; 
-				}
-				$data['result'] = $this->laporan_payroll_model->model_master_biodata($data);
-				$data['param'] = $this->db->last_query();
-				$this->load->view('payroll/view_master_biodata',$data);
 			}
 		}
 		
+	}
+
+	/** Laporan Master Biodata: 1 = PDF, 7 = layar (Review). */
+	private function _laporan_master_biodata($data,$type){
+		ini_set('memory_limit','512M');
+		$login = $this->session->userdata('logged_in');
+		$order = $type=='1' ? "a.kode_pt,nullif(trim(b.nama_departemen),'') nulls last,a.nama,a.no_npk" : "a.nama,a.no_npk";
+
+		$view['kolom'] = $this->laporan_payroll_model->kolom_laporan_biodata();
+		$view['filter'] = $this->_filter_biodata($data);
+		foreach ($data as $k=>$v){
+			if ($k != 'nama') $data[$k] = str_replace("'","''",$v); // nama sudah lewat tool_model->save
+		}
+		$hak = $this->accounting_model->pt_hak();
+		$view['result'] = $hak === array() ? array() : $this->laporan_payroll_model->laporan_biodata($data,$hak,$order);
+		$view['dicetak_oleh'] = trim($login['nama']);
+		$view['pilih_field'] = array_values(array_intersect(array_keys($view['kolom']),(array)$this->input->post('field')));
+
+		if ($type=='1'){
+			$this->load->view('payroll/laporanbio',$view);
+		}else{
+			$this->load->view('payroll/view_master_biodata',$view);
+		}
+	}
+
+	/** Filter yang dipakai, dalam bentuk label => isi, untuk ditampilkan di kepala laporan. */
+	private function _filter_biodata($data){
+		$f = array();
+		if ($data['site'] != ''){
+			$pt = $this->accounting_model->getSiteFullName(str_replace("'","''",$data['site']));
+			$f['PT / Site'] = trim($data['site'].' '.($pt ? $pt['nama_pt'] : ''));
+		}
+		$pilihan = array(
+			'status_biodata'=>array('Status biodata',array('KARYAWAN'=>'Karyawan','PETANI'=>'Petani')),
+			'lokasi'=>array('Domisili',array('1'=>'HO','2'=>'Site','3'=>'RO')),
+			'status_aktif'=>array('Status aktif',array('1'=>'Aktif','2'=>'Keluar')),
+			'status'=>array('Status aktifitas',array('1'=>'Tidak','2'=>'Ya')),
+			'jk'=>array('Jenis kelamin',array('1'=>'Laki-laki','2'=>'Perempuan')),
+			'status_karyawan'=>array('Status karyawan',array('1'=>'Kontrak','2'=>'Tetap','3'=>'KHT','4'=>'KHL','5'=>'Acting')),
+			'status_foto'=>array('Foto',array('1'=>'Ada','2'=>'Tidak ada')),
+		);
+		foreach ($pilihan as $k=>$v){
+			if ($data[$k] != '' && isset($v[1][$data[$k]])) $f[$v[0]] = $v[1][$data[$k]];
+		}
+		$teks = array('departemen'=>'Kode lokasi','direktorat'=>'Kode direktorat','divisi'=>'Kode divisi','dept'=>'Kode departemen',
+			'kode_bagian'=>'Kode bagian','bagian'=>'Kode jabatan','bag'=>'Kode jabatan','npk'=>'NPK','npk_mandor'=>'NPK mandor',
+			'nama'=>'Nama','no_ktp'=>'No. KTP','tpt_lahir'=>'Tempat lahir','telpon'=>'Telepon');
+		foreach ($teks as $k=>$label){
+			if (trim($data[$k]) != '') $f[$label] = str_replace("''","'",trim($data[$k]));
+		}
+		foreach (array('umur'=>'Umur','kerja'=>'Masa kerja') as $k=>$label){
+			$awal = (int)$data[$k.'_awal'];
+			$akhir = trim($data[$k.'_akhir']) === '' ? 999 : (int)$data[$k.'_akhir'];
+			if ($awal > 0 || $akhir < 999) $f[$label] = $awal.' s.d '.$akhir.' tahun';
+		}
+		return $f;
 	}
 
 
@@ -1474,7 +1533,7 @@ Class Payroll extends CI_Controller {
 	public function getSiteList(){
 		if($this->session->userdata('logged_in','npk')){
 			$data = array();
-			$result = $this->accounting_model->fetch_site_data();	
+			$result = $this->accounting_model->fetch_site_popup();	
 			$output=array('dataSiteList'=>$result);
 			echo json_encode($output);
 		}else{
@@ -1514,7 +1573,7 @@ Class Payroll extends CI_Controller {
 		if($this->session->userdata('logged_in','npk')){
 			$site_id = $this->uri->segment(3);
 			$act_id = $this->uri->segment(4);
-			$act_name = $this->uri->segment(5);		
+			$act_name = $this->input->post('nama') ? $this->input->post('nama') : '-'; // lewat POST: nama bisa berisi & atau /
 			$this->payroll_model->modelBlockAct($site_id,$act_id,$act_name);
 		}else{
 			$this->load->view('index');
@@ -1532,6 +1591,9 @@ Class Payroll extends CI_Controller {
 	}
 
 	public function cetak_report_upah(){
+		if (!$this->input->post('aksi')){ // alamat dibuka langsung tanpa filter
+			redirect('payroll/report_daftar_upah');
+		}
 		$this->load->library('fpdf');
 		
 		$data['export']=$this->input->post('export');
@@ -1556,201 +1618,183 @@ Class Payroll extends CI_Controller {
 		$data['no_ba'] = $this->input->post('input-bahk-id');
 		$data['periodeawal'] = $data['date1'];
 		$data['periodeakhir'] = $data['date2'];
+		foreach ($data as $k=>$v){
+			if ($k != 'nama') $data[$k] = str_replace("'","''",$v); // nama sudah lewat tool_model->save
+		}
 		
-		$data['site_name'] = $this->accounting_model->model_list_accounting_pt_name($data);
-    	$data['site_fullname'] = $this->accounting_model->getSiteFullName($data['site_id']);
+		// rekap (1, 30), rincian harian (2, 3, 4) dan rekap per BAHK (13, 31); 30 & 31 tampil di layar
+		if (in_array($data['tipe'],array('1','2','3','4','13','30','31'))){
+			$this->_laporan_upah($data);
+			return;
+		}
+		
+		if (in_array($data['tipe'],array('5','8','9','10','11','12','14','20','21'))){
+			$this->_cetakan_upah($data);
+			return;
+		}
 
-		$data['is_report'] = '1';
-		if ($data['tipe'] == '1' || $data['tipe'] == '2' || $data['tipe'] == '3' || $data['tipe'] == '4' || $data['tipe'] == '7' ){		
-			if ($data['tipe'] == '1'){
-					$data['result'] = $this->laporan_payroll_model->report_upah_rekap($data);
-					
-					if ($data['result'] == false) {
-						$this->load->view('global/laporan/laporan_kosongPDF');
-					}else{
-						if ($data['status'] == '1') {
-							$this->load->view('payroll/laporan/laporan_aktivitas_karyawanBPDF',$data);
-						}else{
-							$this->load->view('payroll/laporan/laporan_aktivitas_karyawanHPDF',$data);
-						}
-					}		
-			}else if ($data['tipe'] == '2'){
-				$data['status_karyawan']='4';
-				$data['result'] = $this->laporan_payroll_model->report_upah_detail($data);
-				if ($data['result'] == false) {
-					$this->load->view('global/laporan/laporan_kosongPDF');
-				}else{
-					if ($data['status'] == '1') {
-						$this->load->view('global/laporan/laporan_kosongPDF');
-					}else{
-						$this->load->view('payroll/laporan/laporan_detail_aktivitasHKBPDF',$data);
-					}
-				}	
-			}else if ($data['tipe'] == '3'){
-				//$data['status'] = '1';
-				$data['status_karyawan']='3';
-				$data['result'] = $this->laporan_payroll_model->report_upah_detail($data);
-				if ($data['result'] == false) {
-					$this->load->view('global/laporan/laporan_kosongPDF');
-				}else{
-					if ($data['status'] == '1') {
-						$this->load->view('global/laporan/laporan_kosongPDF');
-					}else{
-						$this->load->view('payroll/laporan/laporan_detail_aktivitasHKBPDF',$data);
-					}
-				}
-			}else if ($data['tipe'] == '4'){
-				$data['status'] = '2';
-				$data['status_karyawan']='';
-				$data['result'] = $this->laporan_payroll_model->report_upah_detail($data);
-				if ($data['result'] == false) {
-					$this->load->view('global/laporan/laporan_kosongPDF');
-				}else{
-					if ($data['status'] == '1') {
-						$this->load->view('global/laporan/laporan_kosongPDF');
-					}else{
-						$this->load->view('payroll/laporan/laporan_detail_aktivitasHKBPDF',$data);
-					}
-				}
-			}else if ($data['tipe'] == '7'){
-				$data['judul'] = "Aktivitas Karyawan (HK & Bulanan)";
-				$data['first_level'] = $this->laporan_payroll_model->model_report_upah_heading($data);
-				$data['second_level'] = $this->laporan_payroll_model->getRUSSecondLevel($data);
-				$data['third_level'] = $this->laporan_payroll_model->getRUSThirdLevel($data);
-				if ($data['first_level'] == false || $data['second_level'] == false || $data['third_level'] == false) {
-					$this->load->view('global/laporan/laporan_kosongPDF');
-				}else{
-					$this->load->view('payroll/laporan/laporan_detail_aktivitasBulanan2PDF',$data);
-				}
-			}
-		}else if ($data['tipe'] == '5'){
-			$data['judul'] = "SLIP GAJI";
-			$data['slip_gaji'] = $this->laporan_payroll_model->getSlipGaji($data);
+		// tersisa data mentah ke Excel (6)
+		$pesan = $data['tipe'] == '6' ? $this->_cek_filter_upah($data,false) : 'Jenis laporan tidak dikenal.';
+		$bulanan = $data['status'] == '1';
+		$hasil = false;
+		if ($pesan == '') $hasil = $bulanan ? $this->laporan_payroll_model->report_upah_rekap($data) : $this->laporan_payroll_model->report_upah_detail($data);
+		if ($hasil == false){
+			$login = $this->session->userdata('logged_in');
+			$this->load->view('payroll/laporan/upah_layar',array('pesan'=>$pesan,'status'=>$data['status'],'baris'=>array(),'dari_bahk'=>false,'judul'=>'Daftar Upah','nama_pt'=>'',
+				'tanggal'=>'','filter'=>$this->_filter_upah($data,false,false),'kolom'=>$this->laporan_payroll_model->kolom_upah($data['status']),'dicetak_oleh'=>trim($login['nama'])));
+			return;
+		}
+		ini_set('memory_limit','1024M');
+		set_time_limit(300);
+		$this->load->library('excel');
+		while (ob_get_level() > 0) ob_end_clean(); // keluaran sebelum berkas (BOM) membuat Excel menolak membukanya
+		$data['excel'] = $hasil;
+		$this->load->view($bulanan ? 'payroll/laporan/laporan_excelBulanan' : 'payroll/laporan/laporan_detail_aktivitasEXCEL',$data);
+	}
 
-			if ($data['slip_gaji'] == false) {
-				$this->load->view('global/laporan/laporan_slip_kosongPDF');
-			}else{
-				$this->load->view('payroll/laporan/laporan_slip_gajiPDF',$data);
-			}
-		}else if ($data['tipe'] == '20'){
-			$data['judul'] = "SLIP POTONGAN";
-			$data['slip_gaji'] = $this->laporan_payroll_model->getSlipPotongan($data);
+	/** Alasan laporan tidak bisa dibuat, atau '' bila filternya lengkap dan PT-nya boleh dibuka. */
+	private function _cek_filter_upah($data,$perlu_bahk){
+		$tgl_ok = true;
+		foreach (array($data['date1'],$data['date2']) as $t){
+			$tgl_ok = $tgl_ok && preg_match('#^\d{2}/\d{2}/\d{4}$#',$t) && checkdate(substr($t,3,2),substr($t,0,2),substr($t,6));
+		}
+		$hak = $this->accounting_model->pt_hak();
+		if ($data['kode_pt'] == '') return 'Pilih PT / SITE terlebih dahulu.';
+		if ($hak !== null && !in_array(trim($data['kode_pt']),$hak)) return 'Anda tidak memiliki hak akses ke PT / SITE ini.';
+		if (!$tgl_ok) return 'Isi periode awal dan akhir dengan benar (hh/bb/tttt).';
+		if ($perlu_bahk && trim($data['no_ba']) == '') return 'Pilih Nomor BAHK terlebih dahulu.';
+		if ($perlu_bahk && !$this->laporan_payroll_model->ada_bahk($data['no_ba'],$data['kode_pt'])) return 'Nomor BAHK tidak ditemukan di PT / SITE ini.';
+		return '';
+	}
 
-			
-			if ($data['slip_gaji'] == false) {
-				$this->load->view('global/laporan/laporan_slip_kosongPDF');
-			}else{
-				$this->load->view('payroll/laporan/laporan_slip_potonganPDF',$data);
-			}
-		}else if ($data['tipe'] == '21'){
-			$data['judul'] = "SLIP POTONGAN";
-			$data['slip_gaji'] = $this->laporan_payroll_model->get_slip_bonus($data);
+	/** Slip (5, 20, 21), pecahan uang (12), rekap per mandor (14) dan aktivitas per BAHK (8-11). */
+	private function _cetakan_upah($data){
+		ini_set('memory_limit','1024M');
+		set_time_limit(300);
+		$tipe = $data['tipe'];
+		$judul = array('5'=>'Slip Gaji','20'=>'Slip Tunjangan & Potongan Lain','21'=>'Slip Bonus / THR','12'=>'Pecahan Uang','14'=>'Rekap Daftar Upah per Mandor',
+			'8'=>'Rekap Berita Acara Hasil Kerja','9'=>'Rincian Berita Acara Hasil Kerja','10'=>'Rekap Hasil Kerja s.d Bulan Ini','11'=>'Rincian Hasil Kerja s.d Bulan Ini');
+		$slip = in_array($tipe,array('5','20','21'));
+		$per_bahk = in_array($tipe,array('8','9','10','11','14'));
+		$login = $this->session->userdata('logged_in');
 
-			
-			if ($data['slip_gaji'] == false) {
-				$this->load->view('global/laporan/laporan_slip_kosongPDF');
-			}else{
-				$this->load->view('payroll/laporan/laporan_slip_bonusPDF',$data);
+		$v = array('judul'=>$judul[$tipe],'status'=>$data['status'],'dicetak_oleh'=>trim($login['nama']),'dari_bahk'=>$per_bahk,'baris'=>array(),'kolom'=>array());
+		$v['tanggal'] = $data['date1'].' s.d '.$data['date2'];
+		$v['filter'] = $this->_filter_upah($data,false,$per_bahk);
+		$v['nama_pt'] = isset($v['filter']['PT / Site']) ? $v['filter']['PT / Site'] : '';
+		$v['pesan'] = $this->_cek_filter_upah($data,$per_bahk);
+		if ($v['pesan'] == ''){
+			if ($tipe == '5') $v['baris'] = $this->laporan_payroll_model->getSlipGaji($data);
+			if ($tipe == '20') $v['baris'] = $this->laporan_payroll_model->getSlipPotongan($data);
+			if ($tipe == '21') $v['baris'] = $this->laporan_payroll_model->get_slip_bonus($data);
+			if ($tipe == '12' || $tipe == '14'){
+				$v['kolom'] = $this->laporan_payroll_model->kolom_upah($data['status']);
+				$v['baris'] = $this->laporan_payroll_model->baris_upah($data,$per_bahk);
 			}
-				
-		}else if ($data['tipe'] == '6'){
-			
-			$this->load->library('excel');
-			if ($data['status'] == '1') {
-				$data['excel'] = $this->laporan_payroll_model->report_upah_rekap($data);
-				$this->load->view('payroll/laporan/laporan_excelBulanan',$data);
-			}else{
-				
-				$data['excel'] = $this->laporan_payroll_model->report_upah_detail($data);
-				$this->load->view('payroll/laporan/laporan_detail_aktivitasEXCEL',$data);				
-			}	
-		}else if ($data['tipe'] == '8'){
-			$data['afdelling'] = $this->laporan_payroll_model->gaji_afdelling($data['no_ba']);
-			$data['firstLevel'] = $this->laporan_payroll_model->firstlevelGaji($data['no_ba']);
-			if ($data['firstLevel'] == false || $data['no_ba'] =='') {
-				$this->load->view('global/laporan/laporan_kosongPDF');
-			}else{
-				$this->load->view('payroll/gajipdf_ringkas',$data);
+			if ($per_bahk && $tipe != '14'){
+				list($v['kolom'],$v['baris']) = $this->laporan_payroll_model->aktivitas_bahk($data['no_ba'],$tipe);
+				$v['rinci'] = $tipe == '9' || $tipe == '11';
 			}
-		}else if ($data['tipe'] == '9'){
-			$data['afdelling'] = $this->laporan_payroll_model->gaji_afdelling($data['no_ba']);
-			$data['firstLevel'] = $this->laporan_payroll_model->firstlevelGaji($data['no_ba']);
-			$data['secondLevel'] = $this->laporan_payroll_model->secondlevelGaji($data['no_ba']);
-			if ($data['firstLevel'] == false || $data['secondLevel'] == false || $data['no_ba'] =='') {
-				$this->load->view('global/laporan/laporan_kosongPDF');
-			}else{
-				$this->load->view('payroll/gajiPdf',$data);
+			if (count($v['baris']) == 0 && $tipe == '20') $v['pesan'] = 'Tidak ada karyawan dengan tunjangan / potongan lain pada periode ini.';
+			if (count($v['baris']) == 0 && $tipe == '21') $v['pesan'] = 'Tidak ada bonus / THR pada tanggal ini.';
+			if (count($v['baris']) == 0 && $tipe == '5'){
+				$periode = $this->laporan_payroll_model->periode_gaji($data['kode_pt']);
+				$v['pesan'] = 'Slip tidak ditemukan. '.(count($periode)
+					? 'Periode harus sama dengan periode gaji. Periode terakhir PT ini: '.implode('; ',$periode).'.' : 'PT / SITE ini belum punya data gaji.');
+			}
+		}
+		if (count($v['baris']) == 0){
+			$v['kolom'] = $this->laporan_payroll_model->kolom_upah($data['status']);
+			$this->load->view('payroll/laporan/upah_layar',$v);
+			return;
+		}
+		if ($tipe == '14'){ // satu baris per mandor
+			$mandor = array();
+			foreach ($v['baris'] as $b){
+				$k = $b['mandor'];
+				if (!isset($mandor[$k])) $mandor[$k] = array('kode_pt'=>$b['kode_pt'],'mandor'=>$b['mandor'],'nama_mandor'=>$b['nama_mandor'],'orang'=>0) + array_fill_keys(array_keys($v['kolom']),0.0);
+				$mandor[$k]['orang']++;
+				foreach ($v['kolom'] as $n=>$d) $mandor[$k][$n] += $b[$n];
+			}
+			$v['baris'] = array_values($mandor);
+		}
+		if ($data['export'] == 'excel' && $per_bahk){
+			$this->load->library('xlsx_sederhana');
+			$this->load->view($tipe == '14' ? 'payroll/laporan/upah_excel' : 'payroll/laporan/bahk_aktivitas_excel',$v + array('rincian'=>false,'per_mandor'=>true));
+			return;
+		}
+		require_once APPPATH.'libraries/pdf_laporan.php';
+		$this->load->view('payroll/laporan/'.($slip ? 'upah_slip_pdf' : ($tipe == '12' ? 'upah_pecahan_pdf' : ($tipe == '14' ? 'upah_mandor_pdf' : 'bahk_aktivitas_pdf'))),$v);
+	}
 
-			}
-			
-		}else if ($data['tipe'] == '10'){
-			$data['afdelling'] = $this->laporan_payroll_model->gaji_afdelling($data['no_ba']);
-			$data['firstLevel'] = $this->laporan_payroll_model->firstlevelGaji2($data['no_ba']);
-			
-			if ($data['firstLevel'] == false || $data['no_ba'] =='' ) {
-				$this->load->view('global/laporan/laporan_kosongPDF');
-			}else{
-				$this->load->view('payroll/gajiPdf2_ringkas',$data);
-			}
-		}else if ($data['tipe'] == '11'){
-			$data['afdelling'] = $this->laporan_payroll_model->gaji_afdelling($data['no_ba']);
-			$data['firstLevel'] = $this->laporan_payroll_model->firstlevelGaji2($data['no_ba']);
-			$data['secondLevel'] = $this->laporan_payroll_model->secondlevelGaji2($data['no_ba']);
-			if ($data['firstLevel'] == false || $data['secondLevel'] == false || $data['no_ba'] =='' ) {
-				$this->load->view('global/laporan/laporan_kosongPDF');
-			}else{
-				$this->load->view('payroll/gajiPdf2',$data);
-			}
-			
-		}elseif ($data['tipe'] == '12'){
+	/** Daftar Upah: rekap dan rincian, ke layar, PDF atau Excel. */
+	private function _laporan_upah($data){
+		ini_set('memory_limit','1024M');
+		set_time_limit(300);
+		$tipe = $data['tipe'];
+		$rincian = in_array($tipe,array('2','3','4'));
+		$dari_bahk = in_array($tipe,array('13','31'));
+		$login = $this->session->userdata('logged_in');
 
-			$data['result'] = $this->laporan_payroll_model->report_upah_rekap($data);
-				
-			if ($data['result'] == false) {
-				$this->load->view('global/laporan/laporan_kosongPDF');
-			}else{
-				if ($data['status'] == '1') {
-					$this->load->view('payroll/laporan/laporan_aktivitas_karyawan_pecahanBPDF',$data);
-				}else{
-					$this->load->view('payroll/laporan/laporan_aktivitas_karyawan_pecahanHPDF',$data);
-				}
-			}		
-		}else if ($data['tipe'] == '13'){
-					$data['result'] = $this->laporan_payroll_model->report_upah_rekap_by_ba($data);
-					
-					if ($data['result'] == false || $data['no_ba'] =='') {
-						$this->load->view('global/laporan/laporan_kosongPDF');
-					}else{
-						if ($data['status'] == '1') {
-							if($data['export'] == 'pdf'){
-								$this->load->view('payroll/laporan/laporan_aktivitas_karyawanBPDF',$data);
-							}else{
-								$this->load->library('excel');
-								$this->load->view('payroll/laporan/excel_rincian_upah',$data);
-							}
-							
-						}else{
-							if($data['export'] == 'pdf'){
-								$this->load->view('payroll/laporan/laporan_aktivitas_karyawanHPDF',$data);
-							}else{
-								$this->load->library('excel');
-								$this->load->view('payroll/laporan/excel_rincian_upah_aktivitas',$data);
-							}
-						}
-					}		
-			}else if ($data['tipe'] == '14'){
-					$data['result'] = $this->laporan_payroll_model->report_upah_rekap_by_mandor($data);
-					
-					if ($data['result'] == false || $data['no_ba'] =='') {
-						$this->load->view('global/laporan/laporan_kosongPDF');
-					}else{
-						if ($data['status'] == '1') {
-							$this->load->view('payroll/laporan/laporan_aktivitas_karyawanBPDF_mandor',$data);
-						}else{
-							$this->load->view('payroll/laporan/laporan_aktivitas_karyawanHPDF_mandor',$data);
-						}	
-					}		
-			}
+		$v = array('status'=>$data['status'],'dicetak_oleh'=>trim($login['nama']),'dari_bahk'=>$dari_bahk,'baris'=>array(),'pesan'=>'');
+		$v['tanggal'] = $data['date1'].' s.d '.$data['date2'];
+		$v['filter'] = $this->_filter_upah($data,$rincian,$dari_bahk);
+
+		$v['pesan'] = $this->_cek_filter_upah($data,$dari_bahk);
+		if ($v['pesan'] != ''){
+			// filter belum lengkap
+		}else if ($rincian && $data['status'] == '1' && $tipe != '4'){
+			$v['pesan'] = 'Rincian harian hanya tersedia untuk jenis upah Aktivitas.';
+		}else if ($rincian){
+			$judul = array('2'=>'Rincian Aktivitas Karyawan (KHL)','3'=>'Rincian Aktivitas Karyawan (KHT)','4'=>'Rincian Aktivitas Karyawan');
+			$v['judul'] = $judul[$tipe];
+			$data['status'] = $v['status'] = '2';
+			$status_karyawan = array('2'=>'4','3'=>'3','4'=>'');
+			$data['status_karyawan'] = $status_karyawan[$tipe];
+			$v['baris'] = $this->laporan_payroll_model->baris_upah_detail($data);
+		}else{
+			$v['judul'] = 'Rekap Daftar Upah Kemandoran';
+			$v['baris'] = $this->laporan_payroll_model->baris_upah($data,$dari_bahk);
+		}
+
+		$v['kolom'] = $this->laporan_payroll_model->kolom_upah($v['status']);
+		$v['nama_pt'] = isset($v['filter']['PT / Site']) ? $v['filter']['PT / Site'] : '';
+		if (count($v['baris']) == 0 || $tipe == '30' || $tipe == '31'){
+			$this->load->view('payroll/laporan/upah_layar',$v);
+		}else if ($data['export'] == 'excel'){
+			$this->load->library('xlsx_sederhana');
+			$this->load->view('payroll/laporan/upah_excel',$v + array('rincian'=>$rincian));
+		}else{
+			require_once APPPATH.'libraries/pdf_laporan.php';
+			$this->load->view($rincian ? 'payroll/laporan/upah_rincian_pdf' : 'payroll/laporan/upah_rekap_pdf',$v);
+		}
+	}
+
+	/** Filter Daftar Upah yang dipakai, label => isi, untuk kepala laporan. */
+	private function _filter_upah($data,$rincian,$dari_bahk){
+		$f = array();
+		$teks = function($s){ return str_replace("''","'",trim($s)); };
+		if ($data['kode_pt'] != ''){
+			$pt = $this->accounting_model->getSiteFullName($data['kode_pt']);
+			$f['PT / Site'] = trim($teks($data['kode_pt']).' '.($pt ? $pt['nama_pt'] : ''));
+		}
+		$f['Periode'] = $teks($data['date1']).' s.d '.$teks($data['date2']);
+		if ($dari_bahk){ // laporan per BAHK hanya memakai PT, periode dan nomor BAHK
+			$f['No. BAHK'] = $teks($data['no_ba']);
+			return $f;
+		}
+		$f['Domisili'] = $data['lokasi'] == '1' ? 'HO' : 'Site';
+		if (!$rincian) $f['Jenis upah'] = $data['status'] == '1' ? 'Bulanan' : 'Aktivitas';
+		$dept = array('1'=>'Tanaman','2'=>'Teknik','3'=>'Umum','4'=>'Pabrik','5'=>'CSR','6'=>'GIS','7'=>'SPI');
+		if (isset($dept[$data['dept']])) $f['Departemen'] = $dept[$data['dept']];
+		if ($data['gender'] == '1') $f['Jenis kelamin'] = 'Laki-laki';
+		if ($data['gender'] == '2') $f['Jenis kelamin'] = 'Perempuan';
+		$isian = array('mandor'=>'NPK mandor','npk'=>'NPK','nama'=>'Nama','user'=>'User posting');
+		if ($data['status'] != '1') $isian += array('kd_act'=>'Kode aktivitas','block'=>'Blok','nama_act'=>'Aktivitas');
+		foreach ($isian as $k=>$label){
+			if ($teks($data[$k]) != '') $f[$label] = $teks($data[$k]);
+		}
+		return $f;
 	}
 
 	//on change function
@@ -2125,6 +2169,16 @@ Class Payroll extends CI_Controller {
 		$output=array('data'=>$sql );
 		echo json_encode($output);
 			
+	}
+
+	public function list_kerani(){
+		$kode_pt = trim($this->input->post('kode_pt'));
+		$data = array();
+		$hak_pt = array_map(function($pt){ return trim($pt," '"); }, (array)$this->session->userdata['session_hak_pt']);
+		if ($kode_pt != '' && ($this->session->userdata['session_hak']['is_admin'] == 't' || in_array($kode_pt,$hak_pt))){
+			$data = $this->payroll_model->kerani_search($kode_pt,(string)$this->input->post('q'));
+		}
+		echo json_encode(array('data'=>$data));
 	}
 
 	public function free_anggota(){
@@ -7089,43 +7143,45 @@ Class Payroll extends CI_Controller {
 
     //pragma mark trans aktivitas harian
     public function detail_transaksi_harian(){
-		if($this->session->userdata('logged_in','npk')){
-			$batas=10;//items per page	
-			$ispage = $this->uri->segment(3);	
-
-			if (empty($_POST['filter'])){
-				$data['search'] = strtoupper($this->uri->segment(4));
-			}else{
-				$data['search'] = strtoupper($this->input->post('filter'));
-			}
-			$filter = 'or';
-			if($ispage != ""){
-		        $data['page'] = $ispage;
-				$start = ($ispage-1)*$batas;
-			}
-			else {
-				$data['page'] = 1;
-				$start = 0;
-			}
-			$data['open_posting']='true';
-
-			$data['results'] = $this->payroll_model->list_transaksi_harian($data,$batas,$start,$filter);
-			$data['count'] = $this->payroll_model->list_transaksi_harian($data,null,null,$filter);
-			$jmldata = count($data['count']);
-
-			$data['view'] = "payroll/detail_transaksi_harian.php";
-			$data['sideMenu'] = "menu/menuPayroll.php";
-			$data['jmlhalaman']=ceil($jmldata/$batas);
-
-			$this->load->view('mainmenu',$data);
-		}else{
+		if(!$this->session->userdata('logged_in','npk')){
 			$this->load->view('index');
+			return;
 		}
+		$tgl = function($v) {
+			$d = DateTime::createFromFormat('!Y-m-d', (string) $v);
+			return ($d && $d->format('Y-m-d') === $v) ? $v : '';
+		};
+		$g = function($k) { return trim((string) $this->input->get($k)); };
+		// tautan lama: detail_transaksi_harian/{halaman}/{cari}
+		$cari = $g('cari') !== '' ? $g('cari') : (string) $this->input->post('filter');
+		if ($cari === '' && $this->uri->segment(4)) $cari = urldecode($this->uri->segment(4));
+		$f = array(
+			'pt'     => preg_match('/^[\w.-]{1,10}$/', $g('pt')) ? $g('pt') : '',
+			'dari'   => $tgl($g('dari')),
+			'sampai' => $tgl($g('sampai')),
+			'status' => in_array($g('status'), array('1','2','3'), true) ? $g('status') : '',
+			'cari'   => mb_substr(trim($cari), 0, 60),
+			'urut'   => $g('urut') == 'tanggal' ? 'tanggal' : 'input',
+		);
+		$per = in_array((int) $g('per'), array(10, 20, 50, 100)) ? (int) $g('per') : 20;
+		$hal = max(1, (int) ($g('hal') !== '' ? $g('hal') : $this->uri->segment(3)));
+
+		$data['filter']  = $f;
+		$data['ringkas'] = $this->payroll_model->ringkas_daftar_harian($f);
+		$data['per']     = $per;
+		$data['halaman'] = min($hal, max(1, (int) ceil($data['ringkas']->jumlah / $per)));
+		$data['results'] = $this->payroll_model->daftar_harian($f, $per, ($data['halaman'] - 1) * $per);
+		$data['daftar_pt'] = $this->payroll_model->pt_daftar_harian();
+
+		$data['judul'] = 'Daftar Transaksi Aktivitas Harian';
+		$data['view'] = "payroll/detail_transaksi_harian.php";
+		$data['sideMenu'] = "menu/menuPayroll.php";
+		$this->load->view('mainmenu',$data);
 	}
 
 	public function trans_harian_karyawan(){
 		$data['site'] = $this->accounting_model->fetch_site_data();
-		$data['judul'] = 'Aktivitas Karyawan';
+		$data['judul'] = 'Transaksi Aktivitas Harian';
 		$data['view'] = "payroll/trans_harian_karyawan.php";
 		$data['sideMenu'] = "menu/menuPayroll.php";
 
@@ -7335,6 +7391,7 @@ Class Payroll extends CI_Controller {
 			$data['countDetail'] =count($data['detail'] );	
 		}
 		
+		$data['judul'] = 'Transaksi Aktivitas Harian';
 		$data['view'] = "payroll/trans_harian_karyawan.php";
 		$data['sideMenu'] = "menu/menuPayroll.php";
 

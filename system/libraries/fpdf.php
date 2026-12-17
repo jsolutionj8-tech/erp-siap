@@ -58,6 +58,49 @@ class PDF extends PDFTable
 		$this->setTextType = $txt;
 	}
 
+	/**
+	 * Logo untuk semua cetakan PDF: img/erp-siap-favicon.png.
+	 * FPDF 1.6 tidak mendukung PNG transparan, jadi file itu diratakan ke latar putih
+	 * dan disimpan sebagai JPG (dibuat ulang otomatis bila file PNG-nya diganti).
+	 * Jika gagal, kembali ke logo PT dari tabel setup_perusahaan.
+	 */
+	function siapLogo()
+	{
+		static $cached = null;
+		if ($cached !== null) return $cached;
+
+		$src = FCPATH . 'img/erp-siap-favicon.png';
+		$jpg = FCPATH . 'img/erp-siap-favicon-pdf.jpg';
+		if (is_file($src) && function_exists('imagecreatefrompng')) {
+			if (!is_file($jpg) || filemtime($jpg) < filemtime($src)) {
+				$im = @imagecreatefrompng($src);
+				if ($im) {
+					$w = imagesx($im);
+					$h = imagesy($im);
+					$out = imagecreatetruecolor($w, $h);
+					imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
+					imagecopy($out, $im, 0, 0, 0, 0, $w, $h);
+					@imagejpeg($out, $jpg, 95);
+					imagedestroy($im);
+					imagedestroy($out);
+				}
+			}
+			if (is_file($jpg)) return $cached = $jpg;
+		}
+		return $cached = $this->CI->master->get_logo('jpg');
+	}
+
+	/**
+	 * Gambar logo di pojok kiri atas. $w = lebar kotak logo lama (50/60 mm);
+	 * logo baru dibuat ~40% dari itu (20-24 mm) supaya tidak menutupi isi cetakan.
+	 */
+	function siapDrawLogo($x, $y, $w)
+	{
+		$logo = $this->siapLogo();
+		if ($logo === '' || $logo === null) return;
+		$this->Image($logo, $x, $y, 0, round($w * 0.4, 1), 'JPG');
+	}
+
 	function Footer()
 	{
 		$this->setStyle('small');
@@ -73,20 +116,13 @@ class PDF extends PDFTable
 		} else if ($this->setTextFooter == 'kwitansi') {
 			$html = "";
 			$this->htmltable($html, 0);
-			$logo = $this->CI->master->get_logo('jpg');
-			// $logo = './img/logoheader.jpg';
-
-			$this->Image($logo, 5, 8, 60, 0, 'JPG');
+			$this->siapDrawLogo(5, 8, 60);
 		} else if ($this->setTextFooter == 'hide_footer') {
-			$logo = $this->CI->master->get_logo('custom');
-			$this->Image($logo, 5, 4, 60, 0, 'JPG');
+			$this->siapDrawLogo(5, 4, 60);
 			$html = $this->setTextFooter;
 			$this->htmltable($html, 0);
 		} else {
-			// $logo = './img/logoheader.jpg';
-			$logo = $this->CI->master->get_logo('jpg');
-			$this->Image($logo, 5, 2, 50, 0, 'JPG');
-			// $this->Image($logo,2,2,60,0,'JPG');
+			$this->siapDrawLogo(5, 2, 50);
 			$html = $this->setTextFooter;
 			$this->htmltable($html, 0);
 			$this->Ln(3);

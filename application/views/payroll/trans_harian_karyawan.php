@@ -11,7 +11,7 @@ if(isset($kode_dept) && $kode_dept !='2'){
 <!-- untuk commit -->
 <!-- Page-Level Demo Scripts - Notifications - Use for reference -->
 <!-- <script src="<?php echo base_url();?>js/main/main.js"></script> -->
-<script src="<?php echo base_url();?>js/main/global_modal.js"></script>
+<script src="<?php echo base_url();?>js/main/global_modal.js?v=3"></script>
 <script src="<?php echo base_url();?>js/main/global_component.js"></script>
 <script src="<?php echo base_url();?>js/main/global_proses.js"></script>
 <script>
@@ -133,6 +133,7 @@ $(document).ready(function() {
 
                 $('#lokasi').val($.trim(row[2]));
                 $('#nama_lokasi').val($.trim(row[5]));
+                $('#btn-proses').trigger('click');
                 $('#global-modal').modal('hide')
 			}
         }else if (modal.indexOf('list_npk') >= 0) {
@@ -228,8 +229,8 @@ $(document).ready(function() {
         }else if (modal.indexOf('list_blok') >= 0) {
             lokasi = $("#nama_lokasi").val();
 			
-            if(($.trim(row[3]) =='' || $.trim(row[3])=='-' || $.trim(row[3])=='null') && (lokasi !='BIBITAN')){
-                jAlert("Kode blok belum diproses potensi panen pada aplikasi GRL, Proses potensi terlebih dahulu","Warning");
+            if(row.length > 5 && ($.trim(row[4]) =='' || $.trim(row[4])=='-' || $.trim(row[4])=='null') && (lokasi !='BIBITAN' && lokasi !='PABRIK')){
+                jAlert("TM blok belum ada karena bulan/tahun tanam kosong. Lengkapi dulu di menu GRL > Master Blok","Warning");
             }else{
                 if (typeof row[0] !== "undefined") {
                     var index = modal.replace('list_blok','');
@@ -928,7 +929,7 @@ function reset_data(){
 }
 
 function complete_transaction(){
-    $('.form-submit :input').not('#btn-batal,#btn-new,button[id^="btn-print"]').attr('disabled','disabled');
+    $('.form-submit :input').not('#btn-batal,#btn-new,button[id^="btn-print"],.tetap-aktif,input[id^="chk-box"],#check-all-a').attr('disabled','disabled');
     $('#blok-key').show();
     $("button[id^='btn-sync']").each(function(){
         var id = $(this).attr('id');
@@ -942,7 +943,7 @@ function complete_transaction(){
 }
 
 function reset_transaction(){
-    $('.form-submit :input').not('#btn-pt,#btn-npk,#btn-npk2,#btn-departemen,#tgl_awal,#tgl_akhir').removeAttr('disabled');
+    $('.form-submit :input').not('#btn-pt,#btn-npk,#btn-departemen,#tgl_awal,#tgl_akhir').removeAttr('disabled');
     $('#blok-key').hide();
     $("button[id^='btn-sync']").each(function(){
         var id = $(this).attr('id');
@@ -1225,225 +1226,417 @@ $(document).on('focusout', 'input[id^="jmawal"]' ,function() {
         }
         $("#totjam").val(total_jam+":"+total_menit);
     });
+// ---- bantuan isian halaman ini ----
+$(function() {
+    var kosong = function(v) { v = $.trim(v); return v == '' || v == '-'; };
+    var baris = function() { return $('#table-body > tr'); };
+    var f = function(tr, nama) { return $(tr).find('[name="' + nama + '[]"]'); };
+    var angka = function(v) { return parseFloat(String(v).replace(/\./g, '').replace(',', '.')) || 0; };
+    var bekerja = function(tr) { return $.trim(f(tr, 'kode_absen').val()) == 'K'; };
+    var tersimpan = function(tr) { return $(tr).find('p[id^="de-sync"]').css('display') != 'none'; };
+
+    // Nilai baris diisi dari banyak tempat lewat .val() yang tidak memicu event, jadi ringkasan dihitung berkala.
+    var deptTerakhir = null, barisTerakhir = 0;
+    function ringkas() {
+        var orang = {}, hk = 0, kurang = 0, simpan = 0, n = 0;
+        baris().each(function() {
+            var npk = f(this, 'kode_npk').val(), ada = !kosong(npk);
+            var h = angka(f(this, 'jumlah_hk').val());
+            var tanpaAkt = ada && bekerja(this) && kosong(f(this, 'kode_akt').val());
+            var tanpaHk = ada && bekerja(this) && h == 0;
+            f(this, 'kode_akt').toggleClass('kurang', tanpaAkt);
+            f(this, 'jumlah_hk').toggleClass('kurang', tanpaHk);
+            $(this).toggleClass('dipilih', $(this).find('input[id^="chk-box"]').prop('checked'));
+            if (!ada) return;
+            n++;
+            orang[$.trim(npk)] = 1;
+            hk += h;
+            if (tanpaAkt || tanpaHk) kurang++;
+            if (tersimpan(this)) simpan++;
+        });
+        $('#r-orang').text(Object.keys(orang).length);
+        $('#r-hk').text(hk.toLocaleString('id-ID', {maximumFractionDigits: 1}));
+        $('#r-kurang').text(kurang).toggleClass('perlu', kurang > 0);
+        $('#r-simpan').text(simpan + ' / ' + n);
+
+        // total lama tidak dihitung ulang setelah baris dihapus
+        if (n < barisTerakhir) calculate_total();
+        barisTerakhir = n;
+
+        // kolom yang relevan mengikuti departemen mandor: 2 = teknik, 4 = pabrik
+        var dept = $('#kd_dept').val();
+        if (dept !== deptTerakhir) {
+            deptTerakhir = dept;
+            if (dept == '2' || dept == '4') tampilKolom('mesin', true);
+        }
+    }
+    function tampilKolom(nama, ya) {
+        $('[data-kolom="' + nama + '"]').prop('checked', ya);
+        $('#bingkai').toggleClass('tanpa-' + nama, !ya);
+    }
+    $('[data-kolom]').change(function() { tampilKolom($(this).data('kolom'), this.checked); });
+    // transaksi lama: buka kelompok kolom yang sudah ada isinya
+    baris().each(function() {
+        if (!kosong(f(this, 'kode_skb').val()) || !kosong(f(this, 'kode_barcode').val())) tampilKolom('barang', true);
+        if (!kosong(f(this, 'kode_asset').val()) || angka(f(this, 'hasil_hm').val()) != 0) tampilKolom('mesin', true);
+    });
+    ringkas();
+    setInterval(ringkas, 700);
+
+    $('#file_path').change(function() { $('#nama-file').text(this.files.length ? this.files[0].name : 'Belum ada file'); });
+
+    $('#cari-baris').on('input', function() {
+        var q = $.trim($(this).val()).toUpperCase();
+        baris().each(function() {
+            $(this).toggle((f(this, 'kode_npk').val() + ' ' + f(this, 'nama_npk').val()).toUpperCase().indexOf(q) >= 0);
+        });
+    });
+
+    // klik di mana saja pada isian berdaftar membuka daftarnya
+    $(document).on('click', '.harian .pilih, #table-body input.primary-key[readonly]', function() {
+        $(this).closest('.input-group').find('button.btn-modal').first().trigger('click');
+    });
+    $(document).on('mouseenter', '#table-body input[readonly]', function() { this.title = $(this).val(); });
+    $(document).on('mouseenter', '#table-body .btn-sync', function() {
+        this.title = tersimpan($(this).closest('tr')) ? 'Baris sudah tersimpan' : 'Simpan baris ini saja';
+    });
+
+    // judul kolom di popup; urutan sel mengikuti urutan kunci JSON (lihat js/main/global_modal.js)
+    var judul = {kode_pt:'Kode', area:'Area', nama_pt:'Nama PT', npk_mandor:'NPK', no_npk:'NPK', nama:'Nama', nama_mandor:'Nama mandor', nama_jabatan:'Jabatan',
+        nama_dept:'Departemen', kode_dept:'Dept', kode_blok:'Blok', bulan_tanam:'Bln tanam', tahun_tanam:'Thn tanam', tm:'TM', kode:'Kode', luas:'Luas (ha)',
+        grup:'Jenis aktivitas', kode_activity:'Kode', nama_activity:'Aktivitas', satuan:'Satuan', kode_absen:'Kode', keterangan:'Keterangan',
+        no_fkb:'No. SKB', tgl_fkb:'Tanggal', kode_barang:'Kode', nama_barang:'Nama barang', lokasi:'Lokasi', jumlah:'Jumlah', harga_satuan:'Harga satuan',
+        kode_barcode:'Kode', kode_jenis:'Kode jenis', jenis_barang:'Jenis', nama_jenis:'Nama', tgl_register:'Transaksi'};
+    var tombol = null;
+    $(document).on('click', '.btn-modal', function() { tombol = $(this); });
+    $(document).ajaxSuccess(function(e, xhr, set) {
+        if (!tombol || set.url != tombol.attr('url') || !xhr.responseJSON || !xhr.responseJSON.data || !xhr.responseJSON.data.length) return;
+        var tampil = (tombol.attr('attr-table') || '').split('#'), sembunyi = (tombol.attr('attr-hidden') || '').split('#'), h = '';
+        $.each(xhr.responseJSON.data[0], function(k) {
+            if ($.inArray(k, tampil) >= 0 && $.inArray(k, sembunyi) < 0) h += '<th>' + (judul[k] || k.replace(/_/g, ' ')) + '</th>';
+        });
+        $('#global-sel-id thead').remove();
+        $('#global-sel-id').prepend('<thead><tr>' + h + '</tr></thead>');
+    });
+    $('#searchModal1').attr('placeholder', 'Ketik untuk mencari...').on('input', function() { $('#search_modal').trigger('click'); });
+
+    // Samakan dengan baris pertama: yang dicentang saja, atau semua bila tidak ada yang dicentang
+    $('#btn-salin').click(function() {
+        var $pilih = baris().has('input[id^="chk-box"]:checked');
+        var $semua = ($pilih.length ? $pilih : baris()).filter(function() { return !kosong(f(this, 'kode_npk').val()); });
+        var asal = $semua.get(0);
+        if (!asal || kosong(f(asal, 'kode_akt').val())) {
+            jAlert('Lengkapi dulu blok, jenis dan aktivitas di baris ' + ($pilih.length ? 'pertama yang dicentang' : 'pertama') + '.', 'Warning');
+            return;
+        }
+        var $tujuan = $semua.slice(1).filter(function() { return bekerja(this) && !tersimpan(this); });
+        if (!$tujuan.length) {
+            jAlert('Tidak ada baris lain yang bisa diisi. Baris yang sudah tersimpan atau tidak hadir dilewati.', 'Warning');
+            return;
+        }
+        jConfirm('Salin blok, aktivitas dan HK ' + $.trim(f(asal, 'nama_npk').val()) + ' ke ' + $tujuan.length + ' baris lain? Blok dan aktivitas di baris itu akan diganti; HK yang sudah diisi tidak berubah.', 'Samakan baris', function(ya) {
+            if (!ya) return;
+            var hk = f(asal, 'jumlah_hk').autoNumeric('get');
+            $tujuan.each(function() {
+                var tr = this;
+                $.each(['kode_lokasi', 'kode_tm', 'bulan_tanam', 'tahun_tanam', 'periode_panen', 'luas', 'jenis_akt', 'kode_akt', 'keterangan', 'nilai_hk', 'satuan'], function(i, nama) {
+                    f(tr, nama).val(f(asal, nama).val());
+                });
+                var $hk = f(tr, 'jumlah_hk');
+                if ($hk.prop('readonly')) return;
+                if (angka($hk.val()) == 0) $hk.autoNumeric('set', hk);
+                f(tr, 'nilai_total').autoNumeric('set', parseFloat($hk.autoNumeric('get')) * parseFloat(f(tr, 'nilai_hk').val()));
+                $hk.trigger('focusout'); // batas 1 HK per orang per hari tetap diperiksa ke server
+            });
+            calculate_total();
+        });
+    });
+
+    // Pemeriksaan sebelum Simpan semua; capture supaya jalan sebelum handler di js/main/global_proses.js
+    var lanjut = false;
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest || !e.target.closest('#btn-save') || lanjut) return;
+        var tahan = function() { e.preventDefault(); e.stopImmediatePropagation(); };
+        if (kosong($('#kode_pt').val()) || kosong($('#kode_mandor').val())) return; // pesan bawaan
+        var tanpaNpk = baris().filter(function() { return kosong(f(this, 'kode_npk').val()); }).length;
+        if (tanpaNpk) {
+            tahan();
+            jAlert(tanpaNpk + ' baris belum ada karyawannya. Pilih NPK-nya atau hapus barisnya.', 'Warning');
+            return;
+        }
+        ringkas();
+        var kurang = baris().has('.kurang').length;
+        if (kurang) {
+            tahan();
+            jConfirm(kurang + ' baris belum ada aktivitas atau HK-nya. Tetap simpan?', 'Belum lengkap', function(ya) {
+                if (!ya) return;
+                lanjut = true;
+                $('#btn-save').trigger('click');
+                lanjut = false;
+            });
+        }
+    }, true);
+});
 </script>
-<h1 class="page-header">Transaksi Aktivitas Harian</h1>
-<h5><a href="<?php echo site_url('payroll');?>">Payroll</a> / Transaksi Aktivitas Harian</h5>
-<div class="panel panel-default">
-    <div class="panel-heading header-container">
-        <div class="row">
-            <div class="col-sm-12 col-md-12 col-lg-12 col-xs-12">
-                <div class="form-inline">
-                    <center>
-                        <label style="font-size:24px;" class="header-label">Transaksi Aktivitas Harian</label>
-                        <div class="form-group">
-                            <div id="blok-key" class="col-md-2" <?php if (isset($h_flag) && $h_flag == '2'){echo trim("style='display:block;'");}else{echo trim("style='display:none;'");}?>>
-                                <img style="height:24px" src="<?php echo base_url();?>img/key.png">
-                            </div>
-                        </div>
-                    </center>
-                </div>
-            </div>
+<style>
+    .harian{color:#1f2a24;margin-top:12px}
+    .harian .kepala{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:14px}
+    .harian .kepala p{color:#5b6a62;margin:0}
+    .harian h2{font-size:16px;font-weight:600;margin:0 0 12px}
+    .harian .kotak{background:#fff;border:1px solid #dfe6e2;border-radius:10px;padding:16px 18px;margin-bottom:14px}
+    .harian .kunci{background:#e7f3ec;border:1px solid #b9d8c6;color:#154d31;border-radius:8px;padding:10px 14px;margin-bottom:14px}
+    .harian .petak{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2.6fr) minmax(0,1.4fr);gap:14px 20px}
+    .harian .petak.empat{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .harian .petak > :nth-child(4){grid-column:2}
+    .harian .petak.empat > :nth-child(4){grid-column:auto}
+    .harian .petak:not(.empat) > :nth-child(5){grid-column:1;grid-row:2}
+    .harian .isian > label{display:block;font-weight:600;font-size:13px;margin:0 0 5px}
+    .harian .isian > label em{font-style:normal;font-weight:400;font-size:12px;color:#8a5a00}
+    .harian .form-control,.harian .input-group{margin:0 !important;width:100%}
+    .harian .isian > .input-group + .form-control,.harian .isian > #no_npk4 + .form-control{margin-top:6px !important}
+    .harian .datetime{text-align:left !important}
+    .harian .pilih:not([disabled]){background:#fff;cursor:pointer}
+    .harian .pasangan{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px}
+    .harian .opsi{display:flex;gap:6px}
+    .harian .opsi label,.harian .kolom label{margin:0;font-weight:400;cursor:pointer;position:relative}
+    .harian .opsi input,.harian .kolom input{position:absolute;opacity:0;margin:0}
+    .harian .opsi label span,.harian .kolom label span{display:block;padding:7px 14px;border:1px solid #cfd9d3;border-radius:8px;background:#fff;font-size:13px}
+    .harian .opsi input:checked + span{background:#1f6b45;border-color:#1f6b45;color:#fff}
+    .harian .opsi input:focus-visible + span,.harian .kolom input:focus-visible + span{outline:2px solid #e0a100;outline-offset:2px}
+    .harian .finger{margin-top:14px;font-size:13px}
+    .harian .finger summary{cursor:pointer;color:#1f6b45}
+    .harian .finger > div{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px}
+    .harian .finger label.btn{margin:0}
+    .harian #file_path{position:absolute;width:1px;height:1px;opacity:0}
+    .harian .merah{color:#b3382c}
+    .harian #blok-key[style*="block"]~form #table-body input.form-control{background:#f1f4f2;border-color:#dfe6e2}
+    .harian #btn-batal{background:#fff !important;border-color:#cfd8d3 !important;color:#1f2a24 !important}
+
+    .harian .alat{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+    .harian .alat .btn,.harian .aksi .btn{margin:0}
+    .harian .kolom{display:flex;align-items:center;flex-wrap:wrap;gap:6px;flex-basis:100%;font-size:13px;color:#5b6a62}
+    .harian .kolom label span{padding:5px 11px;border-radius:15px;font-size:12px;color:#1f2a24}
+    .harian .kolom input:checked + span{background:#e7f3ec;border-color:#1f6b45;color:#154d31}
+    .harian .cari{position:relative;width:200px;margin-left:auto}
+    .harian .cari .fa{position:absolute;left:11px;top:11px;color:#5b6a62;z-index:1}
+    .harian .cari input{padding-left:31px}
+    .harian .catatan{margin:10px 0 0;font-size:12px;color:#5b6a62}
+
+    .harian .gulung{max-height:62vh;min-height:180px;overflow:auto;border:1px solid #dfe6e2;border-radius:8px;margin:0}
+    #tabel-harian{border-collapse:separate;border-spacing:0;width:auto;min-width:100%}
+    #tabel-harian > thead > tr > th{position:sticky;top:29px;z-index:3;background:#eef3f0;border:0;border-bottom:1px solid #cfd9d3;padding:7px 8px;font-size:12px;font-weight:600;white-space:nowrap}
+    #tabel-harian > thead > tr.grup > th{top:0;height:29px;background:#1f6b45;color:#fff;padding:5px 8px;border-right:1px solid #4d8c6b;border-bottom:0}
+    #tabel-harian > tbody > tr > td{padding:5px 6px;border:0;border-bottom:1px solid #edf1ef;background:#fff;vertical-align:middle}
+    #tabel-harian > tbody > tr:hover > td{background:#f5faf7}
+    #tabel-harian tr.dipilih > td{background:#fdf8e8}
+    #tabel-harian tr:not(.grup) > :nth-child(-n+4){position:sticky;z-index:2}
+    #tabel-harian thead tr:not(.grup) > :nth-child(-n+4),#tabel-harian thead tr.grup > :first-child{z-index:5}
+    #tabel-harian tr.grup > :first-child{left:0}
+    #tabel-harian tr:not(.grup) > :nth-child(1){left:0;width:34px;min-width:34px;text-align:center}
+    #tabel-harian tr:not(.grup) > :nth-child(2){left:34px;width:56px;min-width:56px;text-align:center}
+    #tabel-harian tr:not(.grup) > :nth-child(3){left:90px;width:152px;min-width:152px}
+    #tabel-harian tr:not(.grup) > :nth-child(4){left:242px;width:204px;min-width:204px;border-right:1px solid #cfd9d3}
+    #tabel-harian td .form-control{height:34px;padding:5px 8px;font-size:13px}
+    #tabel-harian td .input-group{display:flex;flex-wrap:nowrap}
+    #tabel-harian td .input-group-btn{width:auto;flex:none}
+    body.siap-app #tabel-harian td .input-group-btn > .btn{height:34px;padding:5px 9px}
+    #tabel-harian td .primary-key[readonly]:not([disabled]){background:#fff;cursor:pointer}
+    #tabel-harian td > .form-control[readonly]{background:transparent;border-color:transparent;box-shadow:none}
+    #tabel-harian [name="kode_npk[]"]{width:104px !important}
+    #tabel-harian [name="nama_npk[]"]{width:190px !important;text-overflow:ellipsis}
+    #tabel-harian [name="kode_lokasi[]"]{width:88px !important}
+    #tabel-harian [name="jenis_akt[]"]{width:130px !important}
+    #tabel-harian [name="keterangan[]"]{width:250px !important;text-overflow:ellipsis}
+    #tabel-harian [name="kode_absen[]"]{width:44px !important}
+    #tabel-harian [name="jumlah_hk[]"],#tabel-harian [name="satuan[]"]{width:60px !important}
+    #tabel-harian [name="fisik_hk[]"]{width:80px !important}
+    #tabel-harian [name="masuk[]"],#tabel-harian [name="pulang[]"]{width:66px !important}
+    #tabel-harian [name="kode_skb[]"]{width:210px !important}
+    #tabel-harian .kurang{border-color:#d98a00 !important;box-shadow:inset 0 0 0 1px #d98a00}
+    .tanpa-tambahan .k-tambahan,.tanpa-barang .k-barang,.tanpa-mesin .k-mesin,
+    .tanpa-tambahan tr:not(.grup) > :nth-child(n+17):nth-child(-n+22),
+    .tanpa-barang tr:not(.grup) > :nth-child(n+23):nth-child(-n+25),
+    .tanpa-mesin tr:not(.grup) > :nth-child(n+26){display:none}
+    /* tombol simpan per baris: warna dasar diatur js/main/global_component.js (merah = belum, hijau = tersimpan) */
+    #tabel-harian .btn-sync{background-color:#c77700 !important;border:0;color:#fff;width:32px;height:30px;padding:0;margin:0}
+    #tabel-harian .btn-sync[style*="0, 153, 0"],#tabel-harian .btn-sync[style*="009900"]{background-color:#1f6b45 !important;opacity:1}
+    #tabel-harian .btn-sync .fa-rotate-right:before{content:"\f0c7"}
+    #tabel-harian .btn-sync .fa-refresh:before{content:"\f00c"}
+
+    .harian .bilah{position:sticky;bottom:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;background:#fff;border:1px solid #cfd9d3;border-radius:10px;padding:10px 16px;box-shadow:0 -3px 12px rgba(21,77,49,.1)}
+    .harian .angka{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 22px}
+    .harian .angka small,.harian .angka label{display:block;font-size:12px;font-weight:400;color:#5b6a62;margin:0}
+    .harian .angka b{font-size:17px;font-weight:600;line-height:26px}
+    .harian .angka b.perlu{color:#a85f00}
+    .harian #total{border:0;background:none;padding:0;width:170px;font-size:20px;line-height:26px;font-weight:700;color:#154d31;text-align:left;box-shadow:none}
+    .harian .aksi{display:flex;flex-wrap:wrap;gap:8px}
+
+    #global-modal .modal-dialog{width:auto;max-width:820px;margin:30px auto}
+    #global-sel-id thead tr{display:table-row !important;cursor:default}
+    #global-sel-id thead th{position:sticky;top:0;background:#eef3f0;font-size:12px;white-space:nowrap}
+    @media (max-width:900px){
+        .harian .petak,.harian .petak.empat{grid-template-columns:minmax(0,1fr)}
+        .harian .petak > :nth-child(n){grid-column:auto !important;grid-row:auto !important}
+        #tabel-harian tr > :nth-child(n){left:auto !important}
+        #tabel-harian tr:not(.grup) > :nth-child(-n+4){position:static}
+        #tabel-harian thead tr:not(.grup) > :nth-child(-n+4){position:sticky}
+        .harian .kepala{flex-direction:column}
+        .harian .bilah{position:static}
+        .harian .cari{width:100%}
+        #global-modal .modal-dialog{margin:10px}
+    }
+    @media (max-width:520px){.harian .pasangan{grid-template-columns:minmax(0,1fr)}.harian .kotak{padding:12px}}
+</style>
+<?php
+$isi = function ($v) { return isset($v) ? htmlspecialchars(trim($v), ENT_QUOTES) : ''; };
+$terkunci = isset($h_flag) && $h_flag == '2';
+$ho = isset($lokasi) && $lokasi == 1;
+?>
+<div class="harian">
+    <div class="kepala">
+        <div>
+            <p>Pilih PT, tanggal dan mandor. Anggota mandor dimuat otomatis, lalu isi blok, aktivitas dan HK-nya.</p>
         </div>
+        <a class="btn btn-default" href="<?php echo site_url('payroll/detail_transaksi_harian'); ?>"><i class="fa fa-list"></i> Daftar transaksi</a>
     </div>
-    <div class="panel-body">
-        <div class="backdrop"></div><div class="modals"><img src="<?php echo base_url();?>/img/loading.gif" alt="" title="" /></div>
-        <form role="form" method="POST" action="<?php echo site_url('payroll/proses_harian_karyawan'); ?>"  class="form-submit" name="" sync="sync">
-            <!--##-->
-            <div id="top-modul">
-                <input id="modul" value="trans" style="display:none;"/>
-                <input id="h_flag" value="<?php if(isset($h_flag)){ echo $h_flag; }else{ echo '1'; }?>" style="display:none;"/>
-                <input id="method" name="method" value="insert:all" style="display:none;"/>
-                <input id="u_delete" style="display:none;" value="<?php echo site_url("payroll/trans_penilaian_karya"); ?>">
-                <input id="user" style="display:none;" value="<?php echo $this->session->userdata['logged_in']['iduser']; ?>">
-                <input id="month" style="display:none;" value="<?php echo date("m"); ?>">
-                <input id="year" style="display:none;" value="<?php echo  date("Y"); ?>">
-            </div>
-            <!--##--> 
-            <div class="row-fluid">
-                 <div id="head-modul">
-                    <!--TOP  COL-->
-                    <div class="col-sm-12 col-md-12 col-lg-12 col-xs-12">
-                        <div class="pembungkus">
-                            <div class="row">
-                                <div class="col-sm-12 col-md-12 col-lg-12 col-xs-12">
-                                    <div class="form-inline pembungkus-lokasi" style="float:left;">
-                                        <label>Domisili &nbsp;&nbsp;&nbsp;&nbsp;: </label>
-                                        <div class="form-group">
-                                        <?php 
-                                        $status_1 = '';
-                                        $status_2 = 'checked';
-                                        if (isset($lokasi)){
-                                            if ($lokasi == 1) {
-                                                $status_1 = 'checked';
-                                                $status_2 = '';
-                                            }
-                                        }
-                                        ?>
-                                            <label class="radio-inline">
-                                                <input <?php echo $disabled; ?> type="radio" name="optionLokasi" id="optionLokasi1" value="1" <?php echo $status_1; ?>>HO
-                                            </label>
-                                            <label class="radio-inline">
-                                                <input <?php echo $disabled; ?> type="radio" name="optionLokasi" id="optionLokasi2" value="2" <?php echo $status_2; ?>>SITE
-                                            </label>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="separator">&nbsp;</div>
-                        <div class="separator">&nbsp;</div>
-                    </div>
-                    <!--LEFT COL-->
-                    <div class="col-sm-6 col-md-6 col-lg-6 col-xs-6">
-                        <div class="row">
-                            <div class="col-sm-2 col-md-3 col-lg-3 col-xs-3">
-                                <div class="form-group">
-                                    <label>PT/SITE</label>
-                                    <div class="input-group custom-search-form">
-                                        <input class="form-control" id="kode_pt" name="kode_pt" readonly="readonly" value="<?php if(isset($kode_pt)){ echo $kode_pt; } ?>">
-                                        <span class="input-group-btn">
-                                            <button <?php echo $disabled; ?> id="btn-pt" class="btn btn-default btn-modal" type="button" url="<?php echo site_url('accounting/list_site'); ?>" label="PT/SITE" attr-option="1" attr-table="kode_pt#no_lokasi#area#nama_pt#option_level" attr-hidden="no_lokasi#option_level" attr-target="site_list" >
-                                                <i class="fa fa-chevron-down"></i>
-                                            </button>
-                                        </span>
-                                </div>
-                                </div>
-                            </div>
-                            <div class="col-sm-10 col-md-9 col-lg-9 col-xs-9">
-                                <label>&nbsp;</label>
-                                <div class="form-group">
-                                    <input class="form-control" readonly="readonly" id="nama_pt" value="<?php if(isset($site['nama_pt'])){ echo $site_fullname." - ".$site['nama_pt']; } ?>">
-                                </div>
-                            </div>
-                        </div>
-                        <div class="separator">&nbsp;</div>
-                        <div class="row">
-                            <div class="col-sm-2 col-md-3 col-lg-3 col-xs-3">
-                                <label>Tanggal</label>
-                                <input id="tgl_register" name="tgl_register" class="form-control datetime" value="<?php if(isset($tgl_register)){ echo $tgl_register; }else{ echo date('d/m/Y'); }?>" <?php echo $disabled; ?>/>
-                            </div>
-                            <div class="col-sm-2 col-md-3 col-lg-3 col-xs-3">
-                                <label>Status Aktivitas</label>
-                                <input id="status_gaji" name="status_gaji" class="form-control" value="<?php if(isset($status_gaji)){ echo $status_gaji; }?>" style="display:none;"/>
-                                <input id="nama_gaji" name="nama_gaji" class="form-control" value="<?php if(isset($nama_gaji)){ echo $nama_gaji; }?>" readonly="readonly"/>
-                            </div>
-                        </div>
-                        <div class="separator">&nbsp;</div>
-                        <div class="row">
-                            <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
-                                <div class="col-sm-5 col-md-4 col-lg-3 col-xs-5">
-                                    <label>&nbsp;</label>
-                                    <button <?php echo $disabled; ?> id="btn-proses" type="button" class="form-control btn btn-success btn-sm" url="<?php echo site_url('payroll/proses_nilai'); ?>">Proses Anggota</button>
-                                </div>
-                                <div class="col-sm-5 col-md-4 col-lg-3 col-xs-5">
-                                    <label>&nbsp;</label>
-                                    <label class="input-group-btn">
-                                        <span class="btn btn-warning">
-                                            Upload File Excel<input id="file_path" name="file_path" type="file" style="display: none;" multiple>
-                                        </span>
-                                    </label>
-                                </div>
-                                <div class="col-sm-5 col-md-4 col-lg-6 col-xs-7">
-                                    <label>&nbsp;</label>
-                                    <button <?php echo $disabled; ?> id="btn-fingerprint" type="button" class="form-control btn btn-primary btn-sm">Proses Absen Finger Print</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <!--RIGHT COL-->
-                    <div class="col-sm-6 col-md-6 col-lg-6 col-xs-6">
-                        <div class="row">
-                            <div class="col-sm-2 col-md-3 col-lg-3 col-xs-3">
-                                <div class="form-group">
-                                    <label>Mandor Atasan</label>
-                                    <div class="input-group custom-search-form">
-                                        <input class="form-control" id="kode_mandor" name="kode_mandor" value="<?php if(isset($kode_mandor)){ echo $kode_mandor; } ?>" readonly="readonly">
-                                        <span class="input-group-btn">
-                                            <button <?php echo $disabled; ?> id="btn-npk" class="btn btn-default btn-modal" type="button" url="<?php echo site_url('payroll/list_kemandoran'); ?>" label="LIST NPK" attr-required="#kode_pt,input[id^='optionLokasi']:checked,#tgl_register" attr-coloumn="kode_pt#optionLokasi" attr-table="npk_mandor#nama#kode_dept#nama_departemen#status_gaji#mandor" attr-hidden="#kode_dept#nama_departemen#status_gaji#mandor" attr-target="list_mandor" attr-param="status_gaji=2">
-                                                <i class="fa fa-chevron-down"></i>
-                                            </button>
-                                        </span>
-                                    </div>
-                                </div>
-								<input type="hidden" id="kd_dept" name="kd_dept" value="<?php if(isset($kode_dept)){ echo $kode_dept; } ?>">
-                            </div>
-                            <div class="col-sm-10 col-md-9 col-lg-9 col-xs-9">
-                                <label>&nbsp;</label>
-                                <div class="form-group">
-                                    <input class="form-control n_need" readonly="readonly" id="nama_mandor" value="<?php if(isset($nama_mandor)){ echo $nama_mandor; } ?>">
-                                </div>
-                            </div>
-                        </div>
-                        <div class="separator">&nbsp;</div>
-                        <div class="row">
-                            <div class="col-sm-12 col-md-12 col-lg-12 col-xs-12">
-                                <label>Lokasi</label>
-                                <div class="form-group">
-                                    <input class="form-control" id="lokasi" name="lokasi" value="<?php if(isset($kode_dept)){ echo $kode_dept; } ?>" style="display:none;">
-                                    <input class="form-control" readonly="readonly"id="nama_lokasi" name="nama_lokasi" value="<?php if(isset($nama_dept)){ echo $nama_dept; } ?>">
-                                </div>
-                            </div>
-                        </div>
-                        <div class="separator">&nbsp;</div>
-                    </div>               
-                
-                    <!--BOTTOM COL-->
-                    <div class="col-sm-12 col-md-12 col-lg-12 col-xs-12">
-                        <div class="separator">&nbsp;</div>
-                        <div class="separator">&nbsp;</div>
-                        <div class="separator">&nbsp;</div>
-                        <div class="row">
-                            <div class="col-sm-12 col-md-12 col-lg-12 col-xs-12">
-                                <label>Total</label>
-                                <div class="form-group">
-                                    <input style="height:80px;font-size:28pt;" class="form-control number-field" readonly="readonly" id="total" name="total" value="<?php if(isset($total)){ echo $total; }else { echo '0'; } ?>">
-                                </div>
-                            </div>
-                        </div>
-                        <div class="separator">&nbsp;</div>
+    <div id="blok-key" class="kunci" style="display:<?php echo $terkunci ? 'block' : 'none'; ?>;">
+        <i class="fa fa-lock"></i> Transaksi sudah disimpan dan terkunci. Klik <b>Batal simpan</b> di bawah bila ingin mengubahnya.
+    </div>
+    <div class="backdrop"></div><div class="modals"><img src="<?php echo base_url();?>/img/loading.gif" alt="" title="" /></div>
+    <form role="form" method="POST" action="<?php echo site_url('payroll/proses_harian_karyawan'); ?>" class="form-submit" name="" sync="sync">
+        <div id="top-modul" style="display:none;">
+            <input id="modul" value="trans"/>
+            <input id="h_flag" value="<?php echo isset($h_flag) ? $isi($h_flag) : '1'; ?>"/>
+            <input id="method" name="method" value="insert:all"/>
+            <input id="u_delete" value="<?php echo site_url("payroll/trans_penilaian_karya"); ?>">
+            <input id="user" value="<?php echo $this->session->userdata['logged_in']['iduser']; ?>">
+            <input id="month" value="<?php echo date("m"); ?>">
+            <input id="year" value="<?php echo date("Y"); ?>">
+        </div>
+
+        <section class="kotak" id="head-modul">
+            <div class="petak">
+                <div class="isian">
+                    <label>Domisili</label>
+                    <div class="opsi" role="radiogroup" aria-label="Domisili">
+                        <label><input <?php echo $disabled; ?> type="radio" name="optionLokasi" id="optionLokasi1" value="1"<?php echo $ho ? ' checked' : ''; ?>><span>HO</span></label>
+                        <label><input <?php echo $disabled; ?> type="radio" name="optionLokasi" id="optionLokasi2" value="2"<?php echo $ho ? '' : ' checked'; ?>><span>Site</span></label>
                     </div>
                 </div>
-        </div>
-        <div class="row">&nbsp;</div>
-        <div class="col-sm-12 col-md-12 col-lg-12" style="margin-top:20px;">
-            <div class="row" id="table-row">
-                <table id="table-fixed" class="table table-bordered table-hover"  style="margin-bottom:-5px;">
+                <div class="isian">
+                    <label for="kode_pt">PT / Site <em>wajib</em></label>
+                    <div class="pasangan">
+                        <div class="input-group">
+                            <input class="form-control pilih" id="kode_pt" name="kode_pt" readonly="readonly" placeholder="Kode" value="<?php echo $isi(@$kode_pt); ?>">
+                            <span class="input-group-btn">
+                                <button <?php echo $disabled; ?> id="btn-pt" class="btn btn-default btn-modal" type="button" aria-label="Pilih PT / Site" url="<?php echo site_url('accounting/list_site'); ?>" label="PT/SITE" attr-option="1" attr-table="kode_pt#no_lokasi#area#nama_pt#option_level" attr-hidden="no_lokasi#option_level" attr-target="site_list" >
+                                    <i class="fa fa-search"></i>
+                                </button>
+                            </span>
+                        </div>
+                        <input class="form-control" readonly="readonly" tabindex="-1" id="nama_pt" placeholder="Nama PT" aria-label="Nama PT" value="<?php if(isset($site['nama_pt'])){ echo $isi($site_fullname." - ".$site['nama_pt']); } ?>">
+                    </div>
+                </div>
+                <div class="isian">
+                    <label for="tgl_register">Tanggal <em>wajib</em></label>
+                    <input id="tgl_register" name="tgl_register" class="form-control datetime" value="<?php echo isset($tgl_register) ? $isi($tgl_register) : date('d/m/Y'); ?>" <?php echo $disabled; ?>/>
+                </div>
+                <div class="isian">
+                    <label for="kode_mandor">Mandor <em>wajib</em></label>
+                    <div class="pasangan">
+                        <div class="input-group">
+                            <input class="form-control pilih" id="kode_mandor" name="kode_mandor" placeholder="NPK" value="<?php echo $isi(@$kode_mandor); ?>" readonly="readonly">
+                            <span class="input-group-btn">
+                                <button <?php echo $disabled; ?> id="btn-npk" class="btn btn-default btn-modal" type="button" aria-label="Pilih mandor" url="<?php echo site_url('payroll/list_kemandoran'); ?>" label="Pilih mandor" attr-required="#kode_pt,input[id^='optionLokasi']:checked,#tgl_register" attr-coloumn="kode_pt#optionLokasi" attr-table="npk_mandor#nama#kode_dept#nama_departemen#status_gaji#mandor" attr-hidden="#kode_dept#nama_departemen#status_gaji#mandor" attr-target="list_mandor" attr-param="status_gaji=2">
+                                    <i class="fa fa-search"></i>
+                                </button>
+                            </span>
+                        </div>
+                        <input class="form-control n_need" readonly="readonly" tabindex="-1" id="nama_mandor" placeholder="Nama mandor" aria-label="Nama mandor" value="<?php echo $isi(@$nama_mandor); ?>">
+                    </div>
+                    <input type="hidden" id="kd_dept" name="kd_dept" value="<?php echo $isi(@$kode_dept); ?>">
+                </div>
+                <div class="isian">
+                    <label for="nama_gaji">Jenis upah</label>
+                    <input id="status_gaji" name="status_gaji" value="<?php echo $isi(@$status_gaji); ?>" style="display:none;"/>
+                    <input id="nama_gaji" name="nama_gaji" class="form-control" tabindex="-1" value="<?php echo $isi(@$nama_gaji); ?>" placeholder="Dari mandor" readonly="readonly"/>
+                </div>
+                <div class="isian">
+                    <label for="nama_lokasi">Departemen</label>
+                    <input id="lokasi" name="lokasi" value="<?php echo $isi(@$kode_dept); ?>" style="display:none;">
+                    <input class="form-control" readonly="readonly" tabindex="-1" id="nama_lokasi" name="nama_lokasi" placeholder="Dari mandor" value="<?php echo $isi(@$nama_dept); ?>">
+                </div>
+            </div>
+            <details class="finger">
+                <summary>Isi absen dari file finger print (opsional)</summary>
+                <div>
+                    <label class="btn btn-default"><i class="fa fa-file-excel-o"></i> Pilih file Excel
+                        <input id="file_path" name="file_path" type="file" accept=".xls,.xlsx">
+                    </label>
+                    <span id="nama-file">Belum ada file</span>
+                    <button <?php echo $disabled; ?> id="btn-fingerprint" type="button" class="btn btn-primary"><i class="fa fa-upload"></i> Proses absen</button>
+                </div>
+            </details>
+        </section>
+
+        <section class="kotak">
+            <div class="alat">
+                <button <?php echo $disabled; ?> id="btn-proses" type="button" class="btn btn-primary" url="<?php echo site_url('payroll/proses_nilai'); ?>"><i class="fa fa-users"></i> Muat anggota</button>
+                <button <?php echo $disabled; ?> id="btn-add-row" type="button" class="btn btn-default"><i class="fa fa-plus"></i> Tambah baris</button>
+                <button <?php echo $disabled; ?> id="btn-salin" type="button" class="btn btn-default" title="Salin blok, aktivitas dan HK dari baris pertama ke baris lain. Centang baris tertentu bila tidak semuanya."><i class="fa fa-copy"></i> Samakan dengan baris pertama</button>
+                <button <?php echo $disabled; ?> id="btn-hapus" type="button" class="btn btn-default merah" attr-coloumn="kode_pt" attr-data="#kode_pt,#kode_mandor,#tgl_register" title="Hapus baris yang dicentang"><i class="fa fa-trash-o"></i> Hapus baris</button>
+                <div class="cari"><i class="fa fa-search"></i><input type="search" id="cari-baris" class="form-control tetap-aktif" placeholder="Cari nama / NPK" aria-label="Cari baris"></div>
+                <div class="kolom tetap-aktif" role="group" aria-label="Kolom yang ditampilkan">
+                    <span>Kolom:</span>
+                    <label><input type="checkbox" class="tetap-aktif" data-kolom="tambahan" checked><span>Upah tambahan</span></label>
+                    <label><input type="checkbox" class="tetap-aktif" data-kolom="barang"><span>Barang / SKB</span></label>
+                    <label><input type="checkbox" class="tetap-aktif" data-kolom="mesin"><span>Asset, HM &amp; jam</span></label>
+                </div>
+            </div>
+            <div class="table-responsive gulung tanpa-barang tanpa-mesin" id="bingkai">
+                <table class="table" id="tabel-harian">
                     <thead>
+                        <tr class="grup">
+                            <th colspan="4">Karyawan</th>
+                            <th colspan="5">Pekerjaan</th>
+                            <th colspan="7">Absen &amp; hasil kerja</th>
+                            <th colspan="6" class="k-tambahan">Upah tambahan &amp; potongan (Rp)</th>
+                            <th colspan="3" class="k-barang">Pemakaian barang</th>
+                            <th colspan="7" class="k-mesin">Asset, HM &amp; jam kerja alat</th>
+                        </tr>
                         <tr>
-                            <th>
-                                <input <?php echo $disabled; ?> type="checkbox" id="check-all-a"/>
-                            </th>
-                            <th></th>
+                            <th><input <?php echo $disabled; ?> type="checkbox" id="check-all-a" aria-label="Centang semua baris"/></th>
+                            <th title="Oranye = belum disimpan, hijau = tersimpan">Simpan</th>
                             <th>NPK</th>
                             <th>Nama</th>
-                            <th><div id="judul_lokasi">Lokasi</div><div id="judul_lokasi2" style="display:none;">Station</div></th>
+                            <th><div id="judul_lokasi">Blok</div><div id="judul_lokasi2" style="display:none;">Station</div></th>
                             <th>TM</th>
                             <th>Jenis</th>
                             <th>Aktivitas</th>
                             <th>Keterangan</th>
-                            <th>Kd.&nbsp;Absen</th>
+                            <th>Absen</th>
                             <th>HK</th>
-                            <th>Nilai</th>
-                            <th>Fisik</th>
+                            <th>Nilai HK (Rp)</th>
+                            <th>Hasil</th>
                             <th>Satuan</th>
                             <th>Masuk</th>
                             <th>Pulang</th>
                             <th>Lembur</th>
                             <th>Premi</th>
-                            <th>Pudding</th>
+                            <th>Puding</th>
                             <th>T. Jabatan</th>
                             <th>T. Makan</th>
                             <th>Pinalti</th>
-                            <th>No. SKB / Keterangan</th>
-                            <th>Kd. Barang</th>
-                            <th>Fisik</th>
-                            <th>No Asset</th>
-                            <th>HM Awal</th>
-                            <th>HM Akhir</th>
-                            <th>Hasil</th>
-                            <th>Jam Awal</th>
-                            <th>Jam Akhir</th>
-                            <th>Total Jam</th>
+                            <th>No. SKB</th>
+                            <th>Kode barang</th>
+                            <th>Jumlah</th>
+                            <th>No. Asset</th>
+                            <th>HM awal</th>
+                            <th>HM akhir</th>
+                            <th>Hasil HM</th>
+                            <th>Jam awal</th>
+                            <th>Jam akhir</th>
+                            <th>Total jam</th>
                         </tr>
                     </thead>
                     <tbody id="table-body">
@@ -1758,114 +1951,64 @@ $(document).on('focusout', 'input[id^="jmawal"]' ,function() {
                     </tbody>
                 </table>
             </div>
-        </div>
-        <div class="row">
-            <div class="col-sm-12 col-md-12 col-lg-12 col-xs-12">
-                <p id="jml">Jumlah Baris : <?php if (isset($countDetail) && $countDetail > 0) { echo $countDetail; } else { echo '1'; } ?></p>
-            </div>
-        </div>
+            <p id="jml" hidden></p>
+            <p class="catatan">Klik isian bertombol untuk memilih dari daftar. Isian bergaris oranye masih perlu dilengkapi.</p>
+        </section>
 
-          <div class="row lower-container" id="footer-modul">
-                <div class="col-sm-2 col-md-4 col-lg-2 col-xs-3">
-                    <div class="form-group">
-                        <label>Disetujui,</label>
-                        <div class="input-group custom-search-form">
-                            <input <?php echo $disabled; ?> class="form-control" id="no_npk1" name="no_npk1" placeholder="NPK" value="<?php if(isset($kode_npk1)){ echo $kode_npk1; } ?>">
-                            <span class="input-group-btn">
-                                <button <?php echo $disabled; ?> id="btn-npk1" class="btn btn-default btn-modal" type="button" url="<?php echo site_url('payroll/get_biodata_short'); ?>" label="LIST NPK" attr-required="#kode_pt" attr-coloumn="kode_pt" attr-table="no_npk#nama#nama_jabatan" attr-target="npk_list1" attr-param="util_auth=1">
-                                    <i class="fa fa-chevron-down"></i>
-                                </button>
-                            </span>
-                        </div>
-                        <div class="form-group">
-                            <label>&nbsp;</label>
-                            <input class="form-control" id="namanpk1" name="namanpk1" value="<?php if(isset($namanpk1)){ echo $namanpk1; }?>" placeholder="Nama" readonly="readonly">
-                        </div>
+        <section class="kotak lower-container" id="footer-modul">
+            <h2>Pengesahan</h2>
+            <div class="petak empat">
+                <?php
+                $npkLogin = $this->session->userdata['logged_in'];
+                $ttd = array(
+                    1 => array('Disetujui', isset($kode_npk1) ? $kode_npk1 : '', isset($namanpk1) ? $namanpk1 : ''),
+                    2 => array('Diperiksa 1', isset($kode_npk2) ? $kode_npk2 : '', isset($namanpk2) ? $namanpk2 : ''),
+                    3 => array('Diperiksa 2', isset($kode_npk3) ? $kode_npk3 : '', isset($namanpk3) ? $namanpk3 : ''),
+                    4 => array('Dibuat', isset($kode_npk4) ? $kode_npk4 : $npkLogin['npk'], isset($namanpk4) ? $namanpk4 : $npkLogin['nama']),
+                );
+                foreach ($ttd as $n => $t) { ?>
+                <div class="isian">
+                    <label for="no_npk<?php echo $n; ?>"><?php echo $t[0]; ?></label>
+                    <?php if ($n == 4) { ?>
+                    <input readonly tabindex="-1" class="form-control" id="no_npk4" name="no_npk4" value="<?php echo $isi($t[1]); ?>">
+                    <?php } else { ?>
+                    <div class="input-group">
+                        <input <?php echo $disabled; ?> class="form-control" id="no_npk<?php echo $n; ?>" name="no_npk<?php echo $n; ?>" placeholder="NPK" value="<?php echo $isi($t[1]); ?>">
+                        <span class="input-group-btn">
+                            <button <?php echo $disabled; ?> id="btn-ttd<?php echo $n; ?>" class="btn btn-default btn-modal" type="button" aria-label="Pilih <?php echo $t[0]; ?>" url="<?php echo site_url('payroll/get_biodata_short'); ?>" label="Pilih karyawan" attr-required="#kode_pt" attr-coloumn="kode_pt" attr-table="no_npk#nama#nama_jabatan" attr-target="npk_list<?php echo $n; ?>" attr-param="util_auth=1">
+                                <i class="fa fa-search"></i>
+                            </button>
+                        </span>
                     </div>
+                    <?php } ?>
+                    <input class="form-control" id="namanpk<?php echo $n; ?>" name="namanpk<?php echo $n; ?>" tabindex="-1" value="<?php echo $isi($t[2]); ?>" placeholder="Nama" aria-label="Nama <?php echo $t[0]; ?>" readonly="readonly">
                 </div>
-                <div class="col-sm-2 col-md-4 col-lg-2 col-xs-3">
-                    <div class="form-group">
-                        <label>Diperiksa,</label>
-                        <div class="input-group custom-search-form">
-                            <input <?php echo $disabled; ?> class="form-control" id="no_npk2" name="no_npk2" placeholder="NPK" value="<?php if(isset($kode_npk2)){ echo $kode_npk2; } ?>">
-                            <span class="input-group-btn">
-                                <button <?php echo $disabled; ?> id="btn-npk1" class="btn btn-default btn-modal" type="button" url="<?php echo site_url('payroll/get_biodata_short'); ?>" label="LIST NPK" attr-required="#kode_pt" attr-coloumn="kode_pt" attr-table="no_npk#nama#nama_jabatan" attr-target="npk_list2" attr-param="util_auth=1">
-                                    <i class="fa fa-chevron-down"></i>
-                                </button>
-                            </span>
-                        </div>
-                        <div class="form-group">
-                            <label>&nbsp;</label>
-                            <input class="form-control" id="namanpk2" name="namanpk2" value="<?php if(isset($namanpk2)){ echo $namanpk2; }?>" placeholder="Nama" readonly="readonly">
-                        </div>
-                    </div>
-                </div>
-                <div class="col-sm-2 col-md-4 col-lg-2 col-xs-3">
-                    <div class="form-group">
-                        <label>Diperiksa,</label>
-                        <div class="input-group custom-search-form">
-                            <input <?php echo $disabled; ?> class="form-control" id="no_npk3" name="no_npk3" placeholder="NPK" value="<?php if(isset($kode_npk3)){ echo $kode_npk3; }?>">
-                            <span class="input-group-btn">
-                                <button <?php echo $disabled; ?> id="btn-npk3" class="btn btn-default btn-modal" type="button" url="<?php echo site_url('payroll/get_biodata_short'); ?>" label="LIST NPK" attr-required="#kode_pt" attr-coloumn="kode_pt" attr-table="no_npk#nama#nama_jabatan" attr-target="npk_list3" attr-param="util_auth=1">
-                                    <i class="fa fa-chevron-down"></i>
-                                </button>
-                            </span>
-                        </div>
-                        <div class="form-group">
-                            <label>&nbsp;</label>
-                            <input class="form-control" id="namanpk3" name="namanpk3" value="<?php if(isset($namanpk3)){ echo $namanpk3; }?>" placeholder="Nama" readonly="readonly">
-                        </div>
-                    </div>
-                </div>
-                <div class="col-sm-2 col-md-4 col-lg-2 col-xs-3">
-                    <div class="form-group">
-                        <label>Dibuat,</label>
-                        <div class="input-group custom-search-form">
-                            <input readonly class="form-control" id="no_npk4" name="no_npk4" placeholder="NPK" value="<?php if(isset($kode_npk4)){ echo $kode_npk4; }else{echo $this->session->userdata['logged_in']['npk'];}?>">
-                            <span class="input-group-btn">
-                                <button <disabled id="btn-npk4" class="btn btn-default btn-modal" type="button" url="<?php echo site_url('payroll/get_biodata_short'); ?>" label="LIST NPK" attr-required="#kode_pt" attr-coloumn="kode_pt" attr-table="no_npk#nama#nama_jabatan" attr-target="npk_list4" attr-param="util_auth=1">
-                                    <i class="fa fa-chevron-down"></i>
-                                </button>
-                            </span>
-                        </div>
-                        <div class="form-group">
-                            <label>&nbsp;</label>
-                            <input class="form-control" id="namanpk4" name="namanpk4" value="<?php if(isset($namanpk4)){ echo $namanpk4; }else{echo $this->session->userdata['logged_in']['nama'];}?>" placeholder="Nama" readonly="readonly">
-                        </div>
-                    </div>
-                </div>
+                <?php } ?>
             </div>
-        <div class="row">&nbsp;</div>
-        <div class="row button-container">
-            <div class="col-sm-9 col-md-9 col-lg-9 col-xs-9">
-                <button <?php echo $disabled; ?> id="btn-add-row" type="button" class="btn btn-primary btn-sm" data-toggle="tooltip" data-placement="top" title="Tambah Baris">
-                    <p class="fa fa-plus" style="margin:0 0 0px;"></p>
-                </button>
-                <button id='btn-print1' type="button" class="btn btn-primary btn-sm" attr-url="<?php echo site_url("payroll/cetak_harian_karyawan"); ?>" attr-coloumn="#kode_pt#kode_mandor#tgl_register#lokasi" modul="report#1" style="margin-left:20px;" data-toggle="tooltip" data-placement="top" title="Cetak ke layar">
-                    <p class="fa fa-file-text" style="margin:0 0 0px;"></p>
-                </button>
-                <button id="btn-new" type="button" class="btn btn-primary btn-sm" url="<?php echo site_url('payroll/trans_harian_karyawan'); ?>" data-toggle="tooltip" data-placement="top" title="Transaksi Baru">
-                    <p class="fa fa-pencil" style="margin:0 0 0px;"></p>
-                </button>
-                <button <?php echo $disabled; ?> id="btn-delete" type="button" class="btn btn-danger btn-sm" data-toggle="tooltip" data-placement="top" title="Hapus transaksi" attr-data="#kode_pt,#kode_mandor,#lokasi,#tgl_register" url="<?php echo site_url("payroll/trans_harian_karyawan"); ?>">
-                    <p class="fa fa-trash-o" style="margin:0 0 0px;"></p>
-                </button>
-                <button <?php echo $disabled; ?> id="btn-save" toogle="disable" type="button" class="btn btn-primary btn-sm" data-toggle="tooltip" data-placement="top" title="Simpan Semua" attr-coloumn="kode_pt#kode_mandor">
-                    <p class="fa fa-save" style="margin:0 0 0px;"></p>
-                </button>
+        </section>
+
+        <div class="bilah lower-container">
+            <div class="angka">
+                <div><small>Anggota</small><b id="r-orang">0</b></div>
+                <div><small>Total HK</small><b id="r-hk">0</b></div>
+                <div><small>Belum lengkap</small><b id="r-kurang">0</b></div>
+                <div><small>Tersimpan</small><b id="r-simpan">0</b></div>
+                <div class="total"><label for="total">Total upah (Rp)</label><input class="number-field" readonly="readonly" tabindex="-1" id="total" name="total" value="<?php echo isset($total) ? $isi($total) : '0'; ?>"></div>
             </div>
-            <div class="col-sm-3 col-md-3 col-lg-3 col-xs-3">
-                <button <?php echo $disabled; ?> id="btn-hapus" role="long" type="button" class="btn btn-danger btn-sm" style="background-color:#dd4b39;" attr-coloumn="kode_pt" attr-data="#kode_pt,#kode_mandor,#tgl_register">Hapus Detail </button>
-                <button id="btn-batal" role="long" type="button" class="btn btn-warning btn-sm" style="background-color:#C26304;" attr-coloumn="kode_pt" attr-data="#kode_pt,#kode_mandor,#tgl_register">Batal Simpan</button>
+            <div class="aksi">
+                <button id="btn-new" type="button" class="btn btn-default" url="<?php echo site_url('payroll/trans_harian_karyawan'); ?>"><i class="fa fa-file-o"></i> Baru</button>
+                <button id="btn-print1" type="button" class="btn btn-default" attr-url="<?php echo site_url("payroll/cetak_harian_karyawan"); ?>" attr-coloumn="#kode_pt#kode_mandor#tgl_register#lokasi" modul="report#1"><i class="fa fa-print"></i> Cetak</button>
+                <button <?php echo $disabled; ?> id="btn-delete" type="button" class="btn btn-default merah" attr-data="#kode_pt,#kode_mandor,#lokasi,#tgl_register" url="<?php echo site_url("payroll/trans_harian_karyawan"); ?>"><i class="fa fa-trash-o"></i> Hapus transaksi</button>
+                <button id="btn-batal" type="button" class="btn btn-default" attr-coloumn="kode_pt" attr-data="#kode_pt,#kode_mandor,#tgl_register" title="Buka kunci transaksi supaya bisa diubah"><i class="fa fa-unlock"></i> Batal simpan</button>
+                <button <?php echo $disabled; ?> id="btn-save" type="button" class="btn btn-primary" attr-coloumn="kode_pt#kode_mandor"><i class="fa fa-save"></i> Simpan semua</button>
             </div>
         </div>
-        </form>         
-    </div>
+    </form>
 </div>
 
 <!-- Modal -->
 <div class="modal fade" id="global-modal" tabindex="-1" role="dialog" aria-labelledby="global-modal-label" aria-hidden="true">
-    <div class="modal-dialog" style="width:680px;">
+    <div class="modal-dialog">
         <div id="global-modal-content" class="modal-content">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal" aria-hidden="true">&times;</button>
